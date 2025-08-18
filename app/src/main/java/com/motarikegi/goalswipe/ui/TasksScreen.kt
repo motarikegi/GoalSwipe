@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ListItem
@@ -191,7 +191,7 @@ private fun Content(
                                 Text(text = "目標期限: $dateText", style = MaterialTheme.typography.labelMedium, color = Color.DarkGray)
                             }
                         }
-                        Divider()
+                        HorizontalDivider()
                     }
                     items(itemsForGoal, key = { it.id }) { task ->
                         val due = formatDate(task.dueDate)
@@ -231,7 +231,7 @@ private fun AddGoalDialog(
         onDismissRequest = onDismiss,
         title = { Text("ゴールを追加") },
         text = {
-            androidx.compose.foundation.layout.Column {
+            Column {
                 TextField(value = title, onValueChange = { title = it }, label = { Text("タイトル") })
                 TextField(value = desc, onValueChange = { desc = it }, label = { Text("説明 (任意)") })
                 TextField(
