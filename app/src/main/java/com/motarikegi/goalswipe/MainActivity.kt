@@ -7,41 +7,32 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.motarikegi.goalswipe.ui.theme.GoalSwipeTheme
+import androidx.activity.viewModels
+import com.motarikegi.goalswipe.ui.TaskListScreen
+import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 
 class MainActivity : ComponentActivity() {
+    private val vm: TaskViewModel by viewModels { TaskViewModel.factory(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            GoalSwipeTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            GoalSwipeTheme(darkTheme = false, dynamicColor = false) {
+                TaskListScreen(
+                    viewModel = vm,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }
 }
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
 @Preview(showBackground = true)
 @Composable
-fun GreetingPreview() {
-    GoalSwipeTheme {
-        Greeting("Android")
-    }
+fun EmptyPreview() {
+    GoalSwipeTheme {}
 }
