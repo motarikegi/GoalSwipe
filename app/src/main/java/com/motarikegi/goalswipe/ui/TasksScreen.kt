@@ -37,6 +37,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -57,28 +58,28 @@ fun TaskListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("GoalSwipe", color = MaterialTheme.colorScheme.onSurface) },
+                title = { Text("GoalSwipe", color = Color.Black) },
                 actions = {
                     Text(
                         "XP $totalXp",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = Color.Black
                     )
-                    TextButton(onClick = { showAddGoal = true }) { Text("Add Goal") }
+                    TextButton(onClick = { showAddGoal = true }) { Text("Add Goal", color = Color.Black) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = Color.White,
+                    titleContentColor = Color.Black,
+                    actionIconContentColor = Color.Black
                 )
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { showAddTask = true }) { Text("Add Task") }
+            ExtendedFloatingActionButton(onClick = { showAddTask = true }) { Text("Add Task", color = Color.Black) }
         },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = Color.White
     ) { innerPadding ->
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Surface(color = Color.White) {
             Content(
                 padding = innerPadding,
                 modifier = modifier,
@@ -143,7 +144,34 @@ private fun Content(
                 .padding(padding),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = "まだタスクがありません", color = MaterialTheme.colorScheme.onBackground)
+            Text(text = "まだタスクがありません", color = Color.Black)
+        }
+    } else if (state.goals.isEmpty()) {
+        // Goals not loaded yet or none exist: show ungrouped list for visibility
+        LazyColumn(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            items(state.tasks, key = { it.id }) { task ->
+                val due = formatDate(task.dueDate)
+                ListItem(
+                    headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Black) },
+                    supportingContent = {
+                        val secondary = buildString {
+                            if (!task.note.isNullOrBlank()) append(task.note)
+                            if (due != null) {
+                                if (isNotEmpty()) append("  ·  ")
+                                append("期限: $due")
+                            }
+                        }
+                        if (secondary.isNotBlank()) Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.DarkGray)
+                    },
+                    trailingContent = {
+                        Checkbox(checked = false, onCheckedChange = { onCompleteClick(task.id) })
+                    }
+                )
+            }
         }
     } else {
         val grouped = state.tasks.groupBy { it.goalId }
@@ -157,10 +185,10 @@ private fun Content(
                 if (itemsForGoal.isNotEmpty()) {
                     item(key = "header-${goal.id}") {
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
-                            Text(text = goal.title, style = MaterialTheme.typography.titleMedium)
+                            Text(text = goal.title, style = MaterialTheme.typography.titleMedium, color = Color.Black)
                             val dateText = formatDate(goal.targetDate)
                             if (dateText != null) {
-                                Text(text = "目標期限: $dateText", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = "目標期限: $dateText", style = MaterialTheme.typography.labelMedium, color = Color.DarkGray)
                             }
                         }
                         Divider()
@@ -168,7 +196,7 @@ private fun Content(
                     items(itemsForGoal, key = { it.id }) { task ->
                         val due = formatDate(task.dueDate)
                         ListItem(
-                            headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Black) },
                             supportingContent = {
                                 val secondary = buildString {
                                     if (!task.note.isNullOrBlank()) append(task.note)
@@ -177,7 +205,7 @@ private fun Content(
                                         append("期限: $due")
                                     }
                                 }
-                                if (secondary.isNotBlank()) Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (secondary.isNotBlank()) Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.DarkGray)
                             },
                             trailingContent = {
                                 Checkbox(checked = false, onCheckedChange = { onCompleteClick(task.id) })

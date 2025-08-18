@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
     private val vm: TaskViewModel by viewModels { TaskViewModel.factory(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Temporarily disable edge-to-edge to rule out overlay issues
         setContent {
             GoalSwipeTheme(darkTheme = false, dynamicColor = false) {
                 TaskListScreen(
