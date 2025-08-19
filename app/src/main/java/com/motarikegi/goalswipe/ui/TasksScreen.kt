@@ -63,7 +63,8 @@ fun TaskListScreen(
     var showAddGoal by remember { mutableStateOf(false) }
     var showAddTask by remember { mutableStateOf(false) }
 
-    var showDebugOverlay by remember { mutableStateOf(true) }
+    // Removed debug overlay state to avoid accidental touch blocking
+    // var showDebugOverlay by remember { mutableStateOf(true) }
 
     Scaffold(
         topBar = {
@@ -85,7 +86,10 @@ fun TaskListScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { showAddTask = true }) { Text("Add Task", color = Color.Black) }
+            ExtendedFloatingActionButton(onClick = {
+                Log.d("GoalSwipe", "FAB Add Task clicked")
+                showAddTask = true
+            }) { Text("Add Task", color = Color.Black) }
         },
         containerColor = Color.White
     ) { innerPadding ->
@@ -96,20 +100,7 @@ fun TaskListScreen(
                 state = TaskListState(tasks = tasks, goals = goals),
                 onCompleteClick = { id -> viewModel.completeTask(id) }
             )
-            if (showDebugOverlay) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFFCC0000)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("UI LOADED", color = Color.White)
-                }
-                LaunchedEffect(Unit) {
-                    delay(1500)
-                    showDebugOverlay = false
-                }
-            }
+            // Debug overlay removed
         }
     }
 
@@ -118,6 +109,7 @@ fun TaskListScreen(
             onDismiss = { showAddGoal = false },
             onConfirm = { title, desc, targetDateText ->
                 if (title.isNotBlank()) {
+                    Log.d("GoalSwipe", "UI onConfirm AddGoal: title=$title, date=$targetDateText")
                     viewModel.addGoal(
                         title = title,
                         description = desc.ifBlank { null },
@@ -135,6 +127,7 @@ fun TaskListScreen(
             onDismiss = { showAddTask = false },
             onConfirm = { goalId, title, note, xp, dueDateText ->
                 if (title.isNotBlank() && goalId != null) {
+                    Log.d("GoalSwipe", "UI onConfirm AddTask: goalId=$goalId, title=$title, xp=$xp, date=$dueDateText")
                     viewModel.addTask(
                         goalId = goalId,
                         title = title,

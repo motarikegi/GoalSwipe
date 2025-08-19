@@ -1,6 +1,7 @@
 package com.motarikegi.goalswipe.ui.viewmodel
 
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -20,17 +21,29 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
 
     fun addGoal(title: String, description: String? = null, priority: Int = 0, targetDate: Long? = null) {
         viewModelScope.launch {
-            repository.upsertGoal(
-                GoalEntity(title = title, description = description, priority = priority, targetDate = targetDate)
-            )
+            try {
+                Log.d("GoalSwipe", "VM addGoal: title=$title, targetDate=$targetDate")
+                val id = repository.upsertGoal(
+                    GoalEntity(title = title, description = description, priority = priority, targetDate = targetDate)
+                )
+                Log.d("GoalSwipe", "VM addGoal inserted id=$id")
+            } catch (t: Throwable) {
+                Log.e("GoalSwipe", "VM addGoal failed", t)
+            }
         }
     }
 
     fun addTask(goalId: Long, title: String, note: String? = null, priority: Int = 0, dueDate: Long? = null, xp: Int = 10) {
         viewModelScope.launch {
-            repository.upsertTask(
-                TaskEntity(goalId = goalId, title = title, note = note, priority = priority, dueDate = dueDate, xp = xp)
-            )
+            try {
+                Log.d("GoalSwipe", "VM addTask: goalId=$goalId, title=$title, dueDate=$dueDate, xp=$xp")
+                val id = repository.upsertTask(
+                    TaskEntity(goalId = goalId, title = title, note = note, priority = priority, dueDate = dueDate, xp = xp)
+                )
+                Log.d("GoalSwipe", "VM addTask inserted id=$id")
+            } catch (t: Throwable) {
+                Log.e("GoalSwipe", "VM addTask failed", t)
+            }
         }
     }
 
@@ -53,4 +66,3 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 }
-
