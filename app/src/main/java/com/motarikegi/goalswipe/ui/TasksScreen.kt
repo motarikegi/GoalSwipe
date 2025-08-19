@@ -1,5 +1,6 @@
 package com.motarikegi.goalswipe.ui
 
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,12 +52,18 @@ fun TaskListScreen(
     viewModel: TaskViewModel,
     modifier: Modifier = Modifier,
 ) {
+    LaunchedEffect(Unit) {
+        Log.d("GoalSwipe", "TaskListScreen composed")
+    }
+
     val tasks by viewModel.pendingTasks.collectAsState(initial = emptyList())
     val totalXp by viewModel.totalXp.collectAsState(initial = 0)
     val goals by viewModel.goals.collectAsState(initial = emptyList())
 
     var showAddGoal by remember { mutableStateOf(false) }
     var showAddTask by remember { mutableStateOf(false) }
+
+    var showDebugOverlay by remember { mutableStateOf(true) }
 
     Scaffold(
         topBar = {
@@ -86,6 +96,20 @@ fun TaskListScreen(
                 state = TaskListState(tasks = tasks, goals = goals),
                 onCompleteClick = { id -> viewModel.completeTask(id) }
             )
+            if (showDebugOverlay) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFFCC0000)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("UI LOADED", color = Color.White)
+                }
+                LaunchedEffect(Unit) {
+                    delay(1500)
+                    showDebugOverlay = false
+                }
+            }
         }
     }
 
