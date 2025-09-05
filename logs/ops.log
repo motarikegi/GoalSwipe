@@ -43,3 +43,6 @@
 2025-09-05T17:22:42 READ: Show AppDatabase imports head
 2025-09-05T17:23:56 PATCH: Add migration 6_7 for guideline/compass tables
 2025-09-05T17:24:36 BUILD: assembleDebug after migration 6_7
+2025-09-05T17:30:51 PATCH: Set versionName to 0.1.0
+2025-09-05T17:31:31 BUILD: assembleDebug after versionName change
+2025-09-05T17:31:53 TEST: testDebugUnitTest after versionName change
