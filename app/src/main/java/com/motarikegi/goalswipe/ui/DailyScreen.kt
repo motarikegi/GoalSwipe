@@ -68,6 +68,30 @@ fun DailyScreen(
             TextButton(onClick = { showHelp = true }) { Text("ヘルプ") }
         }
 
+        // 週データのピン留め（今週の指針 / ロール最優先）
+        val weekStartPinned = remember { weekStartMillis() }
+        val weeklyGoalsPinned = viewModel.weeklyGoals(weekStartPinned).collectAsState(initial = emptyList())
+        val compassPinned = viewModel.compass(weekStartPinned).collectAsState(initial = emptyList())
+        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+            Column(modifier = Modifier.padding(8.dp)) {
+                Text("今週の指針", style = MaterialTheme.typography.labelLarge, color = Color.Black)
+                val wg = weeklyGoalsPinned.value
+                if (wg.isEmpty()) {
+                    Text("未設定", color = Color.DarkGray)
+                } else {
+                    wg.take(3).forEach { g -> Text("・${g.title}", color = Color.DarkGray) }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("ロール最優先", style = MaterialTheme.typography.labelLarge, color = Color.Black)
+                val comp = compassPinned.value
+                if (comp.isEmpty()) {
+                    Text("未設定（週画面の『指針から配分』で提案）", color = Color.DarkGray)
+                } else {
+                    comp.take(3).forEach { c -> Text("・${c.goal}", color = Color.DarkGray) }
+                }
+            }
+        }
+
         WeeklyCompassPanel(
             roles = roles.map { it.id to it.name },
             items = compass.map { it.roleId to it.goal },

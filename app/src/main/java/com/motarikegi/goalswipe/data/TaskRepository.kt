@@ -199,8 +199,8 @@ class TaskRepository(private val db: AppDatabase) {
     fun observeWeeklyGuideline(weekStart: Long): Flow<WeeklyGuidelineEntity?> = guidelineDao.observeGuideline(weekStart)
     fun observeWeeklyThemes(guidelineId: Long): Flow<List<WeeklyThemeEntity>> = guidelineDao.observeThemes(guidelineId)
     suspend fun ensureWeeklyGuideline(weekStart: Long): Long {
-        val id = guidelineDao.upsertGuideline(WeeklyGuidelineEntity(weekStart = weekStart))
-        return id
+        val existing = guidelineDao.getGuideline(weekStart)
+        return existing?.id ?: guidelineDao.upsertGuideline(WeeklyGuidelineEntity(weekStart = weekStart))
     }
     suspend fun upsertWeeklyTheme(guidelineId: Long, title: String, priority: Int = 1, tagsCsv: String? = null, notes: String? = null) =
         guidelineDao.upsertTheme(WeeklyThemeEntity(guidelineId = guidelineId, title = title, priority = priority, tagsCsv = tagsCsv, notes = notes))

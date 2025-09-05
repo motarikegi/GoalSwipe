@@ -10,6 +10,9 @@ interface WeeklyGuidelineDao {
     @Query("SELECT * FROM weekly_guidelines WHERE week_start = :weekStart LIMIT 1")
     fun observeGuideline(weekStart: Long): Flow<WeeklyGuidelineEntity?>
 
+    @Query("SELECT * FROM weekly_guidelines WHERE week_start = :weekStart LIMIT 1")
+    suspend fun getGuideline(weekStart: Long): WeeklyGuidelineEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertGuideline(entity: WeeklyGuidelineEntity): Long
 
@@ -22,4 +25,3 @@ interface WeeklyGuidelineDao {
     @Delete
     suspend fun deleteTheme(entity: WeeklyThemeEntity)
 }
-

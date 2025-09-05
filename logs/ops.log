@@ -53,3 +53,25 @@
 2025-09-05T17:38:09 PATCH: Add RoleDao.getActiveOnce and fix allocateFromGuideline, simplify WeeklyBoardScreen themes
 2025-09-05T17:39:41 BUILD: assembleDebug after fixes
 2025-09-05T17:40:07 TEST: connectedDebugAndroidTest after fixes
+2025-09-05T17:30:51 PATCH: Set versionName to 0.1.0
+2025-09-05T17:31:31 BUILD: assembleDebug after versionName change
+2025-09-05T17:31:53 TEST: testDebugUnitTest after versionName change
+2025-09-05T17:46:33 PATCH: Weekly themes UI and VM methods
+2025-09-05T17:48:58 BUILD: assembleDebug after theme editor
+2025-09-05T17:49:15 TEST: connectedDebugAndroidTest after theme editor
+2025-09-05T17:51:18 PATCH: DailyScreen pin Weekly themes and compass
+2025-09-05T17:51:54 READ: Locate DailyScreen header to insert pinned section
+2025-09-05T17:52:36 BUILD: assembleDebug no-op to keep state
+2025-09-05T17:55:35 TEST: Add instrumented tests for allocate/summarize
+2025-09-05T17:56:23 TEST: Run connectedDebugAndroidTest for guideline/compass
+2025-09-05T17:57:41 PATCH: Add diff modal to WeeklyBoardScreen (guideline vs compass)
+2025-09-05T17:58:35 BUILD: assembleDebug after diff modal
+2025-09-05T17:58:55 TEST: connectedDebugAndroidTest after diff modal
+2025-09-05T18:02:48 PATCH: Improve ensureWeeklyGuideline and guard UI
+2025-09-05T18:05:26 BUILD: assembleDebug after guideline guard
+2025-09-05T18:05:55 TEST: connectedDebugAndroidTest after guideline guard
+2025-09-05T18:08:27 PATCH: Add pinned weekly goals and compass to DailyScreen
+2025-09-05T18:09:07 BUILD: assembleDebug (no changes)
+2025-09-05T20:47:16 BUILD: assembleDebug after pin section
+2025-09-05T20:47:31 TEST: connectedDebugAndroidTest after pin section
+2025-09-05T20:50:05 NOTE: Writing remaining tasks to docs/REMAINING_TASKS.md

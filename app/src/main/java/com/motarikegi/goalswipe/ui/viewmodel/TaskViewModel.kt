@@ -112,6 +112,14 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         viewModelScope.launch { repository.summarizeFromCompass(weekStart) }
     }
 
+    fun ensureWeeklyGuideline(weekStart: Long) {
+        viewModelScope.launch { repository.ensureWeeklyGuideline(weekStart) }
+    }
+
+    fun upsertWeeklyTheme(guidelineId: Long, title: String, priority: Int, tagsCsv: String?, notes: String?) {
+        viewModelScope.launch { repository.upsertWeeklyTheme(guidelineId, title, priority, tagsCsv, notes) }
+    }
+
     fun saveJournal(dateStart: Long, body: String) {
         viewModelScope.launch { repository.upsertJournal(dateStart, body) }
     }
