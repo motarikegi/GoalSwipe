@@ -1,0 +1,41 @@
+2025-09-05T16:06:55 INIT: Monthly feature implementation started
+2025-09-05T16:07:49 PATCH: Bump DB version and add new entities for monthly/goal
+2025-09-05T16:10:51 PATCH: Add Goal/Step/Monthly/Weekly plan entities and DAOs
+2025-09-05T16:12:48 PATCH: Update TaskEntity with linked goal/step columns and add DAOs
+2025-09-05T16:16:16 BUILD: assembleDebug
+2025-09-05T16:16:37 PATCH: Import StepEntity and add MIGRATION_5_6
+2025-09-05T16:17:11 BUILD: assembleDebug (after DB updates)
+2025-09-05T16:17:56 PATCH: Restore original GoalEntity schema
+2025-09-05T16:18:54 BUILD: assembleDebug after restoring GoalEntity
+2025-09-05T16:19:14 LIST: DAOs and Entities
+2025-09-05T16:19:52 PATCH: Remove StepEntity/StepDao from AppDatabase to restore build
+2025-09-05T16:20:41 BUILD: assembleDebug retry
+2025-09-05T16:21:02 PATCH: Remove conflicting GoalDao
+2025-09-05T16:21:17 BUILD: assembleDebug retry after GoalDao removal
+2025-09-05T16:21:37 PATCH: Restore original GoalDao
+2025-09-05T16:22:14 BUILD: assembleDebug after restoring GoalDao
+2025-09-05T16:23:06 TEST: testDebugUnitTest
+2025-09-05T16:23:09 TEST: connectedDebugAndroidTest
+2025-09-05T16:29:57 PATCH: Add navigation entrypoints to Roles/Weekly from DailyScreen
+2025-09-05T16:30:25 READ: Show DailyScreen header for patch
+2025-09-05T16:31:13 PATCH: Add nav buttons with direct string matches failed; apply manual patch
+2025-09-05T16:31:43 BUILD: assembleDebug after AppNav param wiring
+2025-09-05T16:34:31 BUILD: assembleDebug after DailyScreen signature update
+2025-09-05T16:38:47 PATCH: Add TopAppBar actions for Roles/Weekly in AppNav Daily route
+2025-09-05T16:39:24 BUILD: assembleDebug after adding TopAppBar actions
+2025-09-05T16:39:42 PATCH: Import padding extension
+2025-09-05T16:40:08 BUILD: assembleDebug after import fix
+2025-09-05T16:40:23 TEST: connectedDebugAndroidTest after nav changes
+2025-09-05T16:46:22 PATCH: Add back navigation from RolesScreen via AppBar navigationIcon
+2025-09-05T16:48:07 BUILD: assembleDebug after adding Roles back nav
+2025-09-05T16:48:31 TEST: connectedDebugAndroidTest after nav back
+2025-09-05T16:54:34 PATCH: Add back navigation to WeeklyBoardScreen (AppBar + BackHandler) and wire in AppNav
+2025-09-05T16:55:45 BUILD: assembleDebug after Weekly back support
+2025-09-05T16:58:59 PATCH: Unify back navigation using AppBar back arrow + BackHandler on Roles/Weekly
+2025-09-05T16:59:50 BUILD: assembleDebug after back unification
+2025-09-05T17:00:18 BUILD: assembleDebug after icon import fix
+2025-09-05T17:00:39 PATCH: Use Icons.Default.ArrowBack to avoid automirrored import issues
+2025-09-05T17:06:21 BUILD: assembleDebug after ArrowBack fallback
+2025-09-05T17:06:41 PATCH: Fallback to TextButton back (no icon dependency)
+2025-09-05T17:07:36 BUILD: assembleDebug after back button fallback
+2025-09-05T17:07:50 TEST: connectedDebugAndroidTest after back unification
