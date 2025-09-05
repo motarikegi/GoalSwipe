@@ -39,3 +39,7 @@
 2025-09-05T17:06:41 PATCH: Fallback to TextButton back (no icon dependency)
 2025-09-05T17:07:36 BUILD: assembleDebug after back button fallback
 2025-09-05T17:07:50 TEST: connectedDebugAndroidTest after back unification
+2025-09-05T17:20:13 PATCH: Add WeeklyGuideline/WeeklyTheme/CompassItem entities and DAOs
+2025-09-05T17:22:42 READ: Show AppDatabase imports head
+2025-09-05T17:23:56 PATCH: Add migration 6_7 for guideline/compass tables
+2025-09-05T17:24:36 BUILD: assembleDebug after migration 6_7

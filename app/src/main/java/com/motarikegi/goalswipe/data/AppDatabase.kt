@@ -17,6 +17,8 @@ import com.motarikegi.goalswipe.data.dao.ValueDao
 import com.motarikegi.goalswipe.data.dao.WeeklyGoalDao
 import com.motarikegi.goalswipe.data.dao.TaskValueXrefDao
 import com.motarikegi.goalswipe.data.dao.ReviewSummaryDao
+import com.motarikegi.goalswipe.data.dao.WeeklyGuidelineDao
+import com.motarikegi.goalswipe.data.dao.CompassDao
 import com.motarikegi.goalswipe.data.entity.DailySummaryEntity
 import com.motarikegi.goalswipe.data.entity.EventLogEntity
 import com.motarikegi.goalswipe.data.entity.GoalEntity
@@ -32,6 +34,9 @@ import com.motarikegi.goalswipe.data.entity.MonthlyPlanEntity
 import com.motarikegi.goalswipe.data.entity.MonthlyPlanTaskXref
 import com.motarikegi.goalswipe.data.entity.WeeklyPlanEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyPlanTaskXref
+import com.motarikegi.goalswipe.data.entity.WeeklyGuidelineEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity
+import com.motarikegi.goalswipe.data.entity.CompassItemEntity
 
     @Database(
         entities = [
@@ -50,6 +55,9 @@ import com.motarikegi.goalswipe.data.entity.WeeklyPlanTaskXref
             MonthlyPlanTaskXref::class,
             WeeklyPlanEntity::class,
             WeeklyPlanTaskXref::class,
+            WeeklyGuidelineEntity::class,
+            WeeklyThemeEntity::class,
+            CompassItemEntity::class,
         ],
         version = 6,
         exportSchema = true,
@@ -66,6 +74,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun weeklyGoalDao(): WeeklyGoalDao
     abstract fun taskValueXrefDao(): TaskValueXrefDao
     abstract fun reviewSummaryDao(): ReviewSummaryDao
+    abstract fun weeklyGuidelineDao(): WeeklyGuidelineDao
+    abstract fun compassDao(): CompassDao
 
     companion object {
         @Volatile
@@ -77,7 +87,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "goalswipe.db"
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { INSTANCE = it }
             }
     }
 
@@ -284,6 +294,56 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 """.trimIndent()
             )
+        }
+    }
+
+    private object MIGRATION_6_7 : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS weekly_guidelines (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    week_start INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_weekly_guidelines_week_start ON weekly_guidelines(week_start)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS weekly_themes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    guideline_id INTEGER NOT NULL,
+                    title TEXT NOT NULL,
+                    tags_csv TEXT,
+                    priority INTEGER NOT NULL,
+                    notes TEXT,
+                    updated_at INTEGER NOT NULL,
+                    FOREIGN KEY(guideline_id) REFERENCES weekly_guidelines(id) ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_themes_guideline_id ON weekly_themes(guideline_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_themes_priority ON weekly_themes(priority)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS compass_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    week_start INTEGER NOT NULL,
+                    role_id INTEGER NOT NULL,
+                    goal TEXT NOT NULL,
+                    theme_tag TEXT,
+                    priority INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    value_id INTEGER,
+                    updated_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_compass_items_week_start ON compass_items(week_start)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_compass_items_role_id ON compass_items(role_id)")
         }
     }
 }
