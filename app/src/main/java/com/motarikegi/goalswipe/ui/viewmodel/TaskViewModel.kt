@@ -13,6 +13,9 @@ import com.motarikegi.goalswipe.data.entity.RoleEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyCompassItemEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGoalEntity
 import com.motarikegi.goalswipe.data.entity.ValueEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyGuidelineEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity
+import com.motarikegi.goalswipe.data.entity.CompassItemEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -24,6 +27,9 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     val todaySummary = repository.observeTodaySummary()
     val roles: Flow<List<RoleEntity>> = repository.observeRoles()
     fun repositoryValues(): Flow<List<ValueEntity>> = repository.observeValues()
+    fun weeklyGuideline(weekStart: Long): Flow<WeeklyGuidelineEntity?> = repository.observeWeeklyGuideline(weekStart)
+    fun weeklyThemes(guidelineId: Long): Flow<List<WeeklyThemeEntity>> = repository.observeWeeklyThemes(guidelineId)
+    fun compass(weekStart: Long): Flow<List<CompassItemEntity>> = repository.observeCompass(weekStart)
     fun weeklyCompass(weekStart: Long): Flow<List<WeeklyCompassItemEntity>> = repository.observeWeeklyCompass(weekStart)
     fun weeklyGoals(weekStart: Long): Flow<List<WeeklyGoalEntity>> = repository.observeWeeklyGoals(weekStart)
 
@@ -96,6 +102,14 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         status: String,
     ) {
         viewModelScope.launch { repository.upsertWeeklyGoal(weekStart, roleId, valueId, title, notes, priority, status) }
+    }
+
+    fun allocateFromGuideline(weekStart: Long) {
+        viewModelScope.launch { repository.allocateFromGuideline(weekStart) }
+    }
+
+    fun summarizeFromCompass(weekStart: Long) {
+        viewModelScope.launch { repository.summarizeFromCompass(weekStart) }
     }
 
     fun saveJournal(dateStart: Long, body: String) {

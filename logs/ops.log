@@ -43,3 +43,13 @@
 2025-09-05T17:22:42 READ: Show AppDatabase imports head
 2025-09-05T17:23:56 PATCH: Add migration 6_7 for guideline/compass tables
 2025-09-05T17:24:36 BUILD: assembleDebug after migration 6_7
+2025-09-05T17:30:51 PATCH: Set versionName to 0.1.0
+2025-09-05T17:31:31 BUILD: assembleDebug after versionName change
+2025-09-05T17:31:53 TEST: testDebugUnitTest after versionName change
+2025-09-05T17:34:49 PATCH: Bump Room DB version to 7
+2025-09-05T17:35:07 PATCH: Repository/ViewModel for guideline/compass flows and actions
+2025-09-05T17:36:47 PATCH: WeeklyBoardScreen add two-way buttons and show themes
+2025-09-05T17:37:40 BUILD: assembleDebug after WeeklyBoard buttons
+2025-09-05T17:38:09 PATCH: Add RoleDao.getActiveOnce and fix allocateFromGuideline, simplify WeeklyBoardScreen themes
+2025-09-05T17:39:41 BUILD: assembleDebug after fixes
+2025-09-05T17:40:07 TEST: connectedDebugAndroidTest after fixes

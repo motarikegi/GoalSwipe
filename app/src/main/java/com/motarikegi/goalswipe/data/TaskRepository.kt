@@ -12,6 +12,8 @@ import com.motarikegi.goalswipe.data.dao.ValueDao
 import com.motarikegi.goalswipe.data.dao.WeeklyGoalDao
 import com.motarikegi.goalswipe.data.dao.TaskValueXrefDao
 import com.motarikegi.goalswipe.data.dao.ReviewSummaryDao
+import com.motarikegi.goalswipe.data.dao.WeeklyGuidelineDao
+import com.motarikegi.goalswipe.data.dao.CompassDao
 import com.motarikegi.goalswipe.data.entity.DailySummaryEntity
 import com.motarikegi.goalswipe.data.entity.GoalEntity
 import com.motarikegi.goalswipe.data.entity.JournalEntryEntity
@@ -21,6 +23,9 @@ import com.motarikegi.goalswipe.data.entity.WeeklyCompassItemEntity
 import com.motarikegi.goalswipe.data.entity.ValueEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGoalEntity
 import com.motarikegi.goalswipe.data.entity.ReviewSummaryEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyGuidelineEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity
+import com.motarikegi.goalswipe.data.entity.CompassItemEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
@@ -37,6 +42,8 @@ class TaskRepository(private val db: AppDatabase) {
     private val weeklyGoalDao: WeeklyGoalDao = db.weeklyGoalDao()
     private val xrefDao: TaskValueXrefDao = db.taskValueXrefDao()
     private val reviewDao: ReviewSummaryDao = db.reviewSummaryDao()
+    private val guidelineDao: WeeklyGuidelineDao = db.weeklyGuidelineDao()
+    private val compassDao: CompassDao = db.compassDao()
 
     // Goals
     fun observeGoals(): Flow<List<GoalEntity>> = goalDao.observeAll()
@@ -187,6 +194,40 @@ class TaskRepository(private val db: AppDatabase) {
     // Review summary
     fun observeReviewSummary(weekStart: Long): Flow<ReviewSummaryEntity?> = reviewDao.observeByWeek(weekStart)
     suspend fun upsertReviewSummary(entity: ReviewSummaryEntity): Long = reviewDao.upsert(entity)
+
+    // Weekly Guideline & Themes
+    fun observeWeeklyGuideline(weekStart: Long): Flow<WeeklyGuidelineEntity?> = guidelineDao.observeGuideline(weekStart)
+    fun observeWeeklyThemes(guidelineId: Long): Flow<List<WeeklyThemeEntity>> = guidelineDao.observeThemes(guidelineId)
+    suspend fun ensureWeeklyGuideline(weekStart: Long): Long {
+        val id = guidelineDao.upsertGuideline(WeeklyGuidelineEntity(weekStart = weekStart))
+        return id
+    }
+    suspend fun upsertWeeklyTheme(guidelineId: Long, title: String, priority: Int = 1, tagsCsv: String? = null, notes: String? = null) =
+        guidelineDao.upsertTheme(WeeklyThemeEntity(guidelineId = guidelineId, title = title, priority = priority, tagsCsv = tagsCsv, notes = notes))
+
+    // Compass
+    fun observeCompass(weekStart: Long): Flow<List<CompassItemEntity>> = compassDao.observeByWeek(weekStart)
+    suspend fun upsertCompassItem(weekStart: Long, roleId: Long, goal: String, themeTag: String?, priority: Int) =
+        compassDao.upsert(CompassItemEntity(weekStart = weekStart, roleId = roleId, goal = goal, themeTag = themeTag, priority = priority))
+
+    // Allocation: Guideline -> Compass (simple heuristic MVP)
+    suspend fun allocateFromGuideline(weekStart: Long) {
+        ensureWeeklyGuideline(weekStart)
+        val active = roleDao.getActiveOnce()
+        var index = 0
+        active.forEach { role ->
+            val title = "今週の重点: ${role.name}"
+            upsertCompassItem(weekStart, role.id, title, themeTag = null, priority = 1 + (index % 3))
+            index++
+        }
+    }
+
+    // Summarize: Compass -> Guideline (simple clustering MVP)
+    suspend fun summarizeFromCompass(weekStart: Long) {
+        val guidelineId = ensureWeeklyGuideline(weekStart)
+        // create a simple summary theme
+        upsertWeeklyTheme(guidelineId, title = "今週のテーマ候補", priority = 1)
+    }
 
     private fun todayInt(): Int {
         val cal = Calendar.getInstance()

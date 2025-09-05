@@ -25,6 +25,7 @@ fun WeeklyBoardScreen(
     val weekStart = remember { weekStartMillis() }
     val goals by viewModel.weeklyGoals(weekStart).collectAsState(initial = emptyList())
     val values by viewModel.repositoryValues().collectAsState(initial = emptyList())
+    // 指針（テーマ）はMVPでは見出しのみ（編集は後続）
 
     var editingRoleId by remember { mutableStateOf<Long?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -41,6 +42,16 @@ fun WeeklyBoardScreen(
         floatingActionButton = {}
     ) { padding ->
         LazyColumn(modifier = modifier.fillMaxSize().padding(padding)) {
+            item {
+                Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { viewModel.allocateFromGuideline(weekStart) }, modifier = Modifier.padding(end = 8.dp)) { Text("指針から配分") }
+                    Button(onClick = { viewModel.summarizeFromCompass(weekStart) }) { Text("コンパスから要約") }
+                }
+            }
+            item {
+                Text("今週の指針（テーマ）", style = MaterialTheme.typography.titleMedium, color = Color.Black, modifier = Modifier.padding(8.dp))
+            }
+            // テーマ一覧は後続で実装
             items(roles, key = { it.id }) { role ->
                 val itemsForRole = goals.filter { it.roleId == role.id }
                 ListItem(

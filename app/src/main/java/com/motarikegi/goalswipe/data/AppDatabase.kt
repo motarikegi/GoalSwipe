@@ -59,7 +59,7 @@ import com.motarikegi.goalswipe.data.entity.CompassItemEntity
             WeeklyThemeEntity::class,
             CompassItemEntity::class,
         ],
-        version = 6,
+        version = 7,
         exportSchema = true,
     )
 abstract class AppDatabase : RoomDatabase() {
@@ -347,3 +347,4 @@ abstract class AppDatabase : RoomDatabase() {
         }
     }
 }
+

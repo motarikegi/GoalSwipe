@@ -9,6 +9,9 @@ interface RoleDao {
     @Query("SELECT * FROM roles WHERE archived = 0 ORDER BY order_index ASC, id ASC")
     fun observeActive(): Flow<List<RoleEntity>>
 
+    @Query("SELECT * FROM roles WHERE archived = 0 ORDER BY order_index ASC, id ASC")
+    suspend fun getActiveOnce(): List<RoleEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(role: RoleEntity): Long
 
