@@ -1,50 +1,24 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.motarikegi.goalswipe.ui
 
 import android.util.Log
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.RadioButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
-import kotlinx.coroutines.delay
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,10 +26,6 @@ fun TaskListScreen(
     viewModel: TaskViewModel,
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(Unit) {
-        Log.d("GoalSwipe", "TaskListScreen composed")
-    }
-
     val tasks by viewModel.pendingTasks.collectAsState(initial = emptyList())
     val totalXp by viewModel.totalXp.collectAsState(initial = 0)
     val goals by viewModel.goals.collectAsState(initial = emptyList())
@@ -63,33 +33,19 @@ fun TaskListScreen(
     var showAddGoal by remember { mutableStateOf(false) }
     var showAddTask by remember { mutableStateOf(false) }
 
-    // Removed debug overlay state to avoid accidental touch blocking
-    // var showDebugOverlay by remember { mutableStateOf(true) }
-
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("GoalSwipe", color = Color.Black) },
                 actions = {
-                    Text(
-                        "XP $totalXp",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.Black
-                    )
+                    Text("XP $totalXp", style = MaterialTheme.typography.labelLarge, color = Color.Black)
                     TextButton(onClick = { showAddGoal = true }) { Text("Add Goal", color = Color.Black) }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White,
-                    titleContentColor = Color.Black,
-                    actionIconContentColor = Color.Black
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = {
-                Log.d("GoalSwipe", "FAB Add Task clicked")
-                showAddTask = true
-            }) { Text("Add Task", color = Color.Black) }
+            ExtendedFloatingActionButton(onClick = { showAddTask = true }) { Text("Add Task", color = Color.Black) }
         },
         containerColor = Color.White
     ) { innerPadding ->
@@ -100,7 +56,6 @@ fun TaskListScreen(
                 state = TaskListState(tasks = tasks, goals = goals),
                 onCompleteClick = { id -> viewModel.completeTask(id) }
             )
-            // Debug overlay removed
         }
     }
 
@@ -156,20 +111,13 @@ private fun Content(
 ) {
     if (state.tasks.isEmpty()) {
         Box(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(padding),
+            modifier = modifier.fillMaxSize().padding(padding),
             contentAlignment = Alignment.Center
         ) {
             Text(text = "まだタスクがありません", color = Color.Black)
         }
     } else if (state.goals.isEmpty()) {
-        // Goals not loaded yet or none exist: show ungrouped list for visibility
-        LazyColumn(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
+        LazyColumn(modifier = modifier.fillMaxSize().padding(padding)) {
             items(state.tasks, key = { it.id }) { task ->
                 val due = formatDate(task.dueDate)
                 ListItem(
@@ -184,19 +132,13 @@ private fun Content(
                         }
                         if (secondary.isNotBlank()) Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.DarkGray)
                     },
-                    trailingContent = {
-                        Checkbox(checked = false, onCheckedChange = { onCompleteClick(task.id) })
-                    }
+                    trailingContent = { Checkbox(checked = false, onCheckedChange = { onCompleteClick(task.id) }) }
                 )
             }
         }
     } else {
         val grouped = state.tasks.groupBy { it.goalId }
-        LazyColumn(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
+        LazyColumn(modifier = modifier.fillMaxSize().padding(padding)) {
             state.goals.forEach { goal ->
                 val itemsForGoal = grouped[goal.id].orEmpty()
                 if (itemsForGoal.isNotEmpty()) {
@@ -205,7 +147,7 @@ private fun Content(
                             Text(text = goal.title, style = MaterialTheme.typography.titleMedium, color = Color.Black)
                             val dateText = formatDate(goal.targetDate)
                             if (dateText != null) {
-                                Text(text = "目標期限: $dateText", style = MaterialTheme.typography.labelMedium, color = Color.DarkGray)
+                                Text(text = "目標日付: $dateText", style = MaterialTheme.typography.labelMedium, color = Color.DarkGray)
                             }
                         }
                         HorizontalDivider()
@@ -224,9 +166,7 @@ private fun Content(
                                 }
                                 if (secondary.isNotBlank()) Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.DarkGray)
                             },
-                            trailingContent = {
-                                Checkbox(checked = false, onCheckedChange = { onCompleteClick(task.id) })
-                            }
+                            trailingContent = { Checkbox(checked = false, onCheckedChange = { onCompleteClick(task.id) }) }
                         )
                     }
                 }
@@ -243,6 +183,8 @@ private fun AddGoalDialog(
     var title by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
     var dateText by remember { mutableStateOf("") }
+    var dateMillis by remember { mutableStateOf<Long?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -254,9 +196,12 @@ private fun AddGoalDialog(
                 TextField(
                     value = dateText,
                     onValueChange = { dateText = it },
-                    label = { Text("目標期限 YYYY-MM-DD (任意)") },
+                    label = { Text("目標日付 YYYY-MM-DD (手入力可)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                 )
+                TextButton(onClick = { showDatePicker = true }, modifier = Modifier.padding(top = 4.dp)) {
+                    Text("カレンダーから選択")
+                }
             }
         },
         confirmButton = {
@@ -266,6 +211,25 @@ private fun AddGoalDialog(
             TextButton(onClick = onDismiss) { Text("キャンセル") }
         }
     )
+
+    if (showDatePicker) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = dateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dateMillis = state.selectedDateMillis
+                    dateText = formatDate(dateMillis) ?: ""
+                    showDatePicker = false
+                }) { Text("決定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("閉じる") }
+            }
+        ) {
+            DatePicker(state = state)
+        }
+    }
 }
 
 @Composable
@@ -279,6 +243,8 @@ private fun AddTaskDialog(
     var note by remember { mutableStateOf("") }
     var xpText by remember { mutableStateOf("10") }
     var dateText by remember { mutableStateOf("") }
+    var dateMillis by remember { mutableStateOf<Long?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -290,17 +256,17 @@ private fun AddTaskDialog(
                 Column {
                     Text("ゴールを選択")
                     goals.forEachIndexed { index, pair ->
-                        Row(modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedGoalIndex = index }
-                            .padding(vertical = 4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { selectedGoalIndex = index }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             RadioButton(selected = selectedGoalIndex == index, onClick = { selectedGoalIndex = index })
                             Text(pair.second, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
 
                     TextField(value = title, onValueChange = { title = it }, label = { Text("タスク名") })
-                    TextField(value = note, onValueChange = { note = it }, label = { Text("メモ (任意)") })
+                    TextField(value = note, onValueChange = { note = it }, label = { Text("説明 (任意)") })
                     TextField(
                         value = xpText,
                         onValueChange = { xpText = it.filter { ch -> ch.isDigit() }.ifBlank { "0" } },
@@ -310,9 +276,12 @@ private fun AddTaskDialog(
                     TextField(
                         value = dateText,
                         onValueChange = { dateText = it },
-                        label = { Text("期限 YYYY-MM-DD (任意)") },
+                        label = { Text("期限 YYYY-MM-DD (手入力可)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                     )
+                    TextButton(onClick = { showDatePicker = true }, modifier = Modifier.padding(top = 4.dp)) {
+                        Text("カレンダーから選択")
+                    }
                 }
             }
         },
@@ -328,6 +297,25 @@ private fun AddTaskDialog(
             TextButton(onClick = onDismiss) { Text("キャンセル") }
         }
     )
+
+    if (showDatePicker) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = dateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dateMillis = state.selectedDateMillis
+                    dateText = formatDate(dateMillis) ?: ""
+                    showDatePicker = false
+                }) { Text("決定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("閉じる") }
+            }
+        ) {
+            DatePicker(state = state)
+        }
+    }
 }
 
 // Date utilities: parse and format YYYY-MM-DD in local time
@@ -353,5 +341,3 @@ private fun formatDate(millis: Long?): String? {
         null
     }
 }
-
-// (java.time版の重複定義を削除しました)

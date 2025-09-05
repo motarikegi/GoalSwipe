@@ -2,6 +2,7 @@ package com.motarikegi.goalswipe.data.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "goals")
@@ -22,4 +23,3 @@ data class GoalEntity(
     @ColumnInfo(name = "archived")
     val archived: Boolean = false,
 )
-

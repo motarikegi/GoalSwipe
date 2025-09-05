@@ -39,7 +39,33 @@ data class TaskEntity(
     val priority: Int = 0,
     @ColumnInfo(name = "xp")
     val xp: Int = 10,
+    // Franklin-style extensions
+    @ColumnInfo(name = "abc")
+    val abc: String = "B", // A/B/C
+    @ColumnInfo(name = "order_index")
+    val order: Int = 0, // A1, A2 ... の番号付け用
+    @ColumnInfo(name = "status")
+    val status: String = "open", // open/inprogress/forwarded/delegated/deleted
+    @ColumnInfo(name = "start_at")
+    val start: Long? = null,
+    @ColumnInfo(name = "end_at")
+    val end: Long? = null,
+    @ColumnInfo(name = "role_id")
+    val roleId: Long? = null,
+    @ColumnInfo(name = "time_block")
+    val timeBlock: Boolean = false,
+    @ColumnInfo(name = "delegated_to")
+    val delegatedTo: String? = null,
+    @ColumnInfo(name = "parent_id")
+    val parentId: Long? = null,
     @ColumnInfo(name = "created_at")
     val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "forwarded_from")
+    val forwardedFrom: Long? = null,
+    @ColumnInfo(name = "linked_goal_id")
+    val linkedGoalId: Long? = null,
+    @ColumnInfo(name = "linked_step_id")
+    val linkedStepId: Long? = null,
 )
-

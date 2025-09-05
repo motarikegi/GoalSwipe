@@ -9,6 +9,10 @@ import com.motarikegi.goalswipe.data.AppDatabase
 import com.motarikegi.goalswipe.data.TaskRepository
 import com.motarikegi.goalswipe.data.entity.GoalEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
+import com.motarikegi.goalswipe.data.entity.RoleEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyCompassItemEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyGoalEntity
+import com.motarikegi.goalswipe.data.entity.ValueEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -18,6 +22,10 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     val pendingTasks: Flow<List<TaskEntity>> = repository.observePendingTasks()
     val totalXp: Flow<Int> = repository.observeTotalXp()
     val todaySummary = repository.observeTodaySummary()
+    val roles: Flow<List<RoleEntity>> = repository.observeRoles()
+    fun repositoryValues(): Flow<List<ValueEntity>> = repository.observeValues()
+    fun weeklyCompass(weekStart: Long): Flow<List<WeeklyCompassItemEntity>> = repository.observeWeeklyCompass(weekStart)
+    fun weeklyGoals(weekStart: Long): Flow<List<WeeklyGoalEntity>> = repository.observeWeeklyGoals(weekStart)
 
     fun addGoal(title: String, description: String? = null, priority: Int = 0, targetDate: Long? = null) {
         viewModelScope.launch {
@@ -45,6 +53,69 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
                 Log.e("GoalSwipe", "VM addTask failed", t)
             }
         }
+    }
+
+    // Franklin additions
+    fun setTaskAbc(taskId: Long, abc: String) {
+        viewModelScope.launch { repository.setTaskAbc(taskId, abc) }
+    }
+
+    fun bumpTaskOrder(taskId: Long, delta: Int) {
+        viewModelScope.launch { repository.bumpTaskOrder(taskId, delta) }
+    }
+
+    fun upsertRole(name: String, color: Int? = null, order: Int = 0) {
+        viewModelScope.launch { repository.upsertRole(RoleEntity(name = name, color = color, order = order)) }
+    }
+
+    fun upsertRole(role: RoleEntity) {
+        viewModelScope.launch { repository.upsertRole(role) }
+    }
+
+    fun archiveRole(id: Long, archived: Boolean) {
+        viewModelScope.launch { repository.archiveRole(id, archived) }
+    }
+
+    fun reorderRole(id: Long, newOrder: Int) {
+        viewModelScope.launch { repository.reorderRole(id, newOrder) }
+    }
+
+    suspend fun isRoleNameDuplicate(name: String): Boolean = repository.isRoleNameDuplicate(name)
+
+    fun upsertWeeklyCompassItem(weekStart: Long, roleId: Long, goal: String, notes: String?) {
+        viewModelScope.launch { repository.upsertWeeklyCompassItem(WeeklyCompassItemEntity(weekStart = weekStart, roleId = roleId, goal = goal, notes = notes)) }
+    }
+
+    fun upsertWeeklyGoal(
+        weekStart: Long,
+        roleId: Long,
+        valueId: Long?,
+        title: String,
+        notes: String?,
+        priority: Int,
+        status: String,
+    ) {
+        viewModelScope.launch { repository.upsertWeeklyGoal(weekStart, roleId, valueId, title, notes, priority, status) }
+    }
+
+    fun saveJournal(dateStart: Long, body: String) {
+        viewModelScope.launch { repository.upsertJournal(dateStart, body) }
+    }
+
+    fun setTaskStatus(taskId: Long, status: String) {
+        viewModelScope.launch { repository.setTaskStatus(taskId, status) }
+    }
+
+    fun forwardTask(taskId: Long, days: Int = 1) {
+        viewModelScope.launch { repository.forwardTask(taskId, days) }
+    }
+
+    fun blockTask(taskId: Long, startAt: Long, endAt: Long) {
+        viewModelScope.launch { repository.blockTask(taskId, startAt, endAt) }
+    }
+
+    fun delegateTask(taskId: Long, to: String) {
+        viewModelScope.launch { repository.delegateTask(taskId, to) }
     }
 
     fun completeTask(taskId: Long) {

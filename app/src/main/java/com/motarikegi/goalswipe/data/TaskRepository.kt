@@ -2,11 +2,25 @@ package com.motarikegi.goalswipe.data
 
 import androidx.room.withTransaction
 import com.motarikegi.goalswipe.data.dao.DailySummaryDao
+import com.motarikegi.goalswipe.data.dao.EventLogDao
 import com.motarikegi.goalswipe.data.dao.GoalDao
+import com.motarikegi.goalswipe.data.dao.JournalDao
+import com.motarikegi.goalswipe.data.dao.RoleDao
 import com.motarikegi.goalswipe.data.dao.TaskDao
+import com.motarikegi.goalswipe.data.dao.WeeklyCompassDao
+import com.motarikegi.goalswipe.data.dao.ValueDao
+import com.motarikegi.goalswipe.data.dao.WeeklyGoalDao
+import com.motarikegi.goalswipe.data.dao.TaskValueXrefDao
+import com.motarikegi.goalswipe.data.dao.ReviewSummaryDao
 import com.motarikegi.goalswipe.data.entity.DailySummaryEntity
 import com.motarikegi.goalswipe.data.entity.GoalEntity
+import com.motarikegi.goalswipe.data.entity.JournalEntryEntity
+import com.motarikegi.goalswipe.data.entity.RoleEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyCompassItemEntity
+import com.motarikegi.goalswipe.data.entity.ValueEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyGoalEntity
+import com.motarikegi.goalswipe.data.entity.ReviewSummaryEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
@@ -15,6 +29,14 @@ class TaskRepository(private val db: AppDatabase) {
     private val goalDao: GoalDao = db.goalDao()
     private val taskDao: TaskDao = db.taskDao()
     private val dailyDao: DailySummaryDao = db.dailySummaryDao()
+    private val roleDao: RoleDao = db.roleDao()
+    private val weeklyDao: WeeklyCompassDao = db.weeklyCompassDao()
+    private val journalDao: JournalDao = db.journalDao()
+    private val eventDao: EventLogDao = db.eventLogDao()
+    private val valueDao: ValueDao = db.valueDao()
+    private val weeklyGoalDao: WeeklyGoalDao = db.weeklyGoalDao()
+    private val xrefDao: TaskValueXrefDao = db.taskValueXrefDao()
+    private val reviewDao: ReviewSummaryDao = db.reviewSummaryDao()
 
     // Goals
     fun observeGoals(): Flow<List<GoalEntity>> = goalDao.observeAll()
@@ -77,6 +99,95 @@ class TaskRepository(private val db: AppDatabase) {
         }
     }
 
+    // Roles
+    fun observeRoles(): Flow<List<RoleEntity>> = roleDao.observeActive()
+    suspend fun upsertRole(role: RoleEntity): Long = roleDao.upsert(role)
+    suspend fun archiveRole(id: Long, archived: Boolean) {
+        roleDao.setArchived(id, archived, System.currentTimeMillis())
+    }
+    suspend fun reorderRole(id: Long, newOrder: Int) {
+        roleDao.updateOrder(id, newOrder, System.currentTimeMillis())
+    }
+    suspend fun isRoleNameDuplicate(name: String): Boolean = roleDao.findByName(name) != null
+
+    // Weekly compass
+    fun observeWeeklyCompass(weekStart: Long): Flow<List<WeeklyCompassItemEntity>> = weeklyDao.observeByWeek(weekStart)
+    suspend fun upsertWeeklyCompassItem(item: WeeklyCompassItemEntity): Long = weeklyDao.upsert(item)
+
+    // Journal
+    suspend fun upsertJournal(dateStart: Long, body: String): Long = journalDao.upsert(
+        JournalEntryEntity(date = dateStart, body = body)
+    )
+
+    // Task field updates
+    suspend fun setTaskAbc(taskId: Long, abc: String) {
+        taskDao.updateAbc(taskId, abc, System.currentTimeMillis())
+    }
+
+    suspend fun bumpTaskOrder(taskId: Long, delta: Int) {
+        val t = taskDao.getById(taskId) ?: return
+        val next = (t.order + delta).coerceAtLeast(0)
+        taskDao.updateOrder(taskId, next, System.currentTimeMillis())
+    }
+
+    suspend fun setTaskStatus(taskId: Long, status: String) {
+        taskDao.updateStatus(taskId, status, System.currentTimeMillis())
+    }
+
+    suspend fun forwardTask(taskId: Long, days: Int = 1) {
+        val t = taskDao.getById(taskId) ?: return
+        val base = (t.dueDate ?: System.currentTimeMillis())
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = base; add(java.util.Calendar.DAY_OF_MONTH, days) }
+        taskDao.updateDueDate(taskId, cal.timeInMillis, System.currentTimeMillis())
+    }
+
+    suspend fun blockTask(taskId: Long, startAt: Long, endAt: Long) {
+        taskDao.setTimeBlock(taskId, startAt, endAt, System.currentTimeMillis())
+    }
+
+    suspend fun delegateTask(taskId: Long, to: String) {
+        taskDao.delegateTo(taskId, to, System.currentTimeMillis())
+    }
+
+    // Values
+    fun observeValues(): Flow<List<ValueEntity>> = valueDao.observeAll()
+    suspend fun upsertValue(name: String, color: Int? = null, order: Int = 0): Long =
+        valueDao.upsert(ValueEntity(name = name, color = color, order = order))
+
+    // Weekly goals
+    fun observeWeeklyGoals(weekStart: Long): Flow<List<WeeklyGoalEntity>> = weeklyGoalDao.observeByWeek(weekStart)
+    suspend fun upsertWeeklyGoal(
+        weekStart: Long,
+        roleId: Long,
+        valueId: Long?,
+        title: String,
+        notes: String?,
+        priority: Int = 1,
+        status: String = "open",
+    ) = weeklyGoalDao.upsert(
+        WeeklyGoalEntity(
+            weekStart = weekStart,
+            roleId = roleId,
+            valueId = valueId,
+            title = title,
+            notes = notes,
+            priority = priority,
+            status = status
+        )
+    )
+
+    // Task-value tags
+    suspend fun setTaskValues(taskId: Long, valueIds: List<Long>) {
+        db.withTransaction {
+            xrefDao.deleteByTask(taskId)
+            valueIds.forEach { vid -> xrefDao.insert(com.motarikegi.goalswipe.data.entity.TaskValueXrefEntity(taskId, vid)) }
+        }
+    }
+
+    // Review summary
+    fun observeReviewSummary(weekStart: Long): Flow<ReviewSummaryEntity?> = reviewDao.observeByWeek(weekStart)
+    suspend fun upsertReviewSummary(entity: ReviewSummaryEntity): Long = reviewDao.upsert(entity)
+
     private fun todayInt(): Int {
         val cal = Calendar.getInstance()
         val y = cal.get(Calendar.YEAR)
@@ -85,4 +196,3 @@ class TaskRepository(private val db: AppDatabase) {
         return y * 10000 + m * 100 + d
     }
 }
-

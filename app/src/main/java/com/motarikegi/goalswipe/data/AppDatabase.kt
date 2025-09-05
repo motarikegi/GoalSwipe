@@ -4,22 +4,68 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.motarikegi.goalswipe.data.dao.DailySummaryDao
+import com.motarikegi.goalswipe.data.dao.EventLogDao
 import com.motarikegi.goalswipe.data.dao.GoalDao
+import com.motarikegi.goalswipe.data.dao.JournalDao
+import com.motarikegi.goalswipe.data.dao.RoleDao
 import com.motarikegi.goalswipe.data.dao.TaskDao
+import com.motarikegi.goalswipe.data.dao.WeeklyCompassDao
+import com.motarikegi.goalswipe.data.dao.ValueDao
+import com.motarikegi.goalswipe.data.dao.WeeklyGoalDao
+import com.motarikegi.goalswipe.data.dao.TaskValueXrefDao
+import com.motarikegi.goalswipe.data.dao.ReviewSummaryDao
 import com.motarikegi.goalswipe.data.entity.DailySummaryEntity
+import com.motarikegi.goalswipe.data.entity.EventLogEntity
 import com.motarikegi.goalswipe.data.entity.GoalEntity
+import com.motarikegi.goalswipe.data.entity.JournalEntryEntity
+import com.motarikegi.goalswipe.data.entity.RoleEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyCompassItemEntity
+import com.motarikegi.goalswipe.data.entity.ValueEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyGoalEntity
+import com.motarikegi.goalswipe.data.entity.TaskValueXrefEntity
+import com.motarikegi.goalswipe.data.entity.ReviewSummaryEntity
+import com.motarikegi.goalswipe.data.entity.MonthlyPlanEntity
+import com.motarikegi.goalswipe.data.entity.MonthlyPlanTaskXref
+import com.motarikegi.goalswipe.data.entity.WeeklyPlanEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyPlanTaskXref
 
-@Database(
-    entities = [GoalEntity::class, TaskEntity::class, DailySummaryEntity::class],
-    version = 1,
-    exportSchema = true,
-)
+    @Database(
+        entities = [
+            GoalEntity::class,
+            TaskEntity::class,
+            DailySummaryEntity::class,
+            RoleEntity::class,
+            WeeklyCompassItemEntity::class,
+            JournalEntryEntity::class,
+            EventLogEntity::class,
+            ValueEntity::class,
+            WeeklyGoalEntity::class,
+            TaskValueXrefEntity::class,
+            ReviewSummaryEntity::class,
+            MonthlyPlanEntity::class,
+            MonthlyPlanTaskXref::class,
+            WeeklyPlanEntity::class,
+            WeeklyPlanTaskXref::class,
+        ],
+        version = 6,
+        exportSchema = true,
+    )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun goalDao(): GoalDao
     abstract fun taskDao(): TaskDao
     abstract fun dailySummaryDao(): DailySummaryDao
+    abstract fun roleDao(): RoleDao
+    abstract fun weeklyCompassDao(): WeeklyCompassDao
+    abstract fun journalDao(): JournalDao
+    abstract fun eventLogDao(): EventLogDao
+    abstract fun valueDao(): ValueDao
+    abstract fun weeklyGoalDao(): WeeklyGoalDao
+    abstract fun taskValueXrefDao(): TaskValueXrefDao
+    abstract fun reviewSummaryDao(): ReviewSummaryDao
 
     companion object {
         @Volatile
@@ -31,8 +77,213 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "goalswipe.db"
-                ).build().also { INSTANCE = it }
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
             }
     }
-}
 
+    private object MIGRATION_1_2 : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Extend tasks
+            db.execSQL("ALTER TABLE tasks ADD COLUMN abc TEXT NOT NULL DEFAULT 'B'")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN order_index INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN status TEXT NOT NULL DEFAULT 'open'")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN start_at INTEGER")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN end_at INTEGER")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN role_id INTEGER")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN time_block INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN delegated_to TEXT")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN parent_id INTEGER")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN forwarded_from INTEGER")
+
+            // roles
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS roles (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    name TEXT NOT NULL,
+                    color INTEGER,
+                    order_index INTEGER NOT NULL DEFAULT 0,
+                    archived INTEGER NOT NULL DEFAULT 0
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_roles_order_index ON roles(order_index)")
+
+            // weekly_compass_items
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS weekly_compass_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    week_start INTEGER NOT NULL,
+                    role_id INTEGER NOT NULL,
+                    goal TEXT NOT NULL,
+                    notes TEXT,
+                    FOREIGN KEY(role_id) REFERENCES roles(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_compass_items_week_start ON weekly_compass_items(week_start)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_compass_items_role_id ON weekly_compass_items(role_id)")
+
+            // journal_entries
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS journal_entries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    date INTEGER NOT NULL,
+                    body TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_journal_entries_date ON journal_entries(date)")
+
+            // event_logs
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS event_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    event TEXT NOT NULL,
+                    payload TEXT,
+                    at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
+    private object MIGRATION_2_3 : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // values (core_values)
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS core_values (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    name TEXT NOT NULL,
+                    color INTEGER,
+                    order_index INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_core_values_order_index ON core_values(order_index)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_core_values_name ON core_values(name)")
+
+            // weekly_goals
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS weekly_goals (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    week_start INTEGER NOT NULL,
+                    role_id INTEGER NOT NULL,
+                    value_id INTEGER,
+                    title TEXT NOT NULL,
+                    notes TEXT,
+                    FOREIGN KEY(role_id) REFERENCES roles(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(value_id) REFERENCES core_values(id) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_goals_week_start ON weekly_goals(week_start)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_goals_role_id ON weekly_goals(role_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_goals_value_id ON weekly_goals(value_id)")
+
+            // task_value_xref
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS task_value_xref (
+                    task_id INTEGER NOT NULL,
+                    value_id INTEGER NOT NULL,
+                    PRIMARY KEY(task_id, value_id),
+                    FOREIGN KEY(task_id) REFERENCES tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(value_id) REFERENCES core_values(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_task_value_xref_value_id ON task_value_xref(value_id)")
+
+            // review_summaries
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS review_summaries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    week_start INTEGER NOT NULL,
+                    summary_text TEXT NOT NULL,
+                    value_alignment_score INTEGER NOT NULL,
+                    role_balance_score INTEGER NOT NULL,
+                    forwarded_rate INTEGER NOT NULL,
+                    done_rate INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_review_summaries_week_start ON review_summaries(week_start)")
+        }
+    }
+
+    private object MIGRATION_3_4 : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE roles ADD COLUMN category TEXT NOT NULL DEFAULT '自分'")
+            db.execSQL("ALTER TABLE roles ADD COLUMN icon TEXT")
+            db.execSQL("ALTER TABLE roles ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE roles ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    private object MIGRATION_4_5 : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE weekly_goals ADD COLUMN priority INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE weekly_goals ADD COLUMN status TEXT NOT NULL DEFAULT 'open'")
+        }
+    }
+
+    private object MIGRATION_5_6 : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE tasks ADD COLUMN linked_goal_id INTEGER")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN linked_step_id INTEGER")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS monthly_plans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    month_start INTEGER NOT NULL,
+                    focus_text TEXT,
+                    notes TEXT
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS monthly_plan_task_xref (
+                    monthly_plan_id INTEGER NOT NULL,
+                    task_id INTEGER NOT NULL,
+                    ord INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY(monthly_plan_id, task_id),
+                    FOREIGN KEY(monthly_plan_id) REFERENCES monthly_plans(id) ON DELETE CASCADE,
+                    FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS weekly_plans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    week_start INTEGER NOT NULL,
+                    notes TEXT
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS weekly_plan_task_xref (
+                    weekly_plan_id INTEGER NOT NULL,
+                    task_id INTEGER NOT NULL,
+                    ord INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY(weekly_plan_id, task_id),
+                    FOREIGN KEY(weekly_plan_id) REFERENCES weekly_plans(id) ON DELETE CASCADE,
+                    FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+        }
+    }
+}
