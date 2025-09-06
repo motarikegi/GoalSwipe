@@ -17,16 +17,32 @@ import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import androidx.lifecycle.lifecycleScope
 import com.motarikegi.goalswipe.data.SeedPresets
 import kotlinx.coroutines.launch
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
+import com.motarikegi.goalswipe.data.worker.ImminentRecomputeWorker
 
 class MainActivity : ComponentActivity() {
     private val vm: TaskViewModel by viewModels { TaskViewModel.factory(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Seed presets and schedule background work outside composition
+        lifecycleScope.launch {
+            SeedPresets.ensure(
+                this@MainActivity,
+                com.motarikegi.goalswipe.data.AppDatabase.getInstance(this@MainActivity)
+            )
+        }
+        val work = PeriodicWorkRequestBuilder<ImminentRecomputeWorker>(1, TimeUnit.HOURS).build()
+        WorkManager.getInstance(this@MainActivity).enqueueUniquePeriodicWork(
+            "imminent-recompute-v1",
+            ExistingPeriodicWorkPolicy.UPDATE,
+            work
+        )
         // Temporarily disable edge-to-edge to rule out overlay issues
         setContent {
             GoalSwipeTheme(darkTheme = false, dynamicColor = false) {
-                // seed presets asynchronously
-                lifecycleScope.launch { SeedPresets.ensure(this@MainActivity, com.motarikegi.goalswipe.data.AppDatabase.getInstance(this@MainActivity)) }
                 AppNav(viewModel = vm, modifier = Modifier.fillMaxSize())
             }
         }

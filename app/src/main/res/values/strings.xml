@@ -49,4 +49,13 @@
     <string name="help_note">・ノート: 画面下で今日のメモを保存</string>
 
     <string name="today_note_label">今日のノート</string>
+    <!-- Added for weekly integration (English placeholders to avoid mojibake) -->
+    <string name="weekly_themes">Weekly Themes</string>
+    <string name="weekly_compass_header">Weekly Compass</string>
+    <string name="add_to_compass">Add to Compass</string>
+    <string name="empty_themes_hint">No themes yet. Create one to plan the week.</string>
+    <string name="empty_compass_hint">Compass is empty. Add from themes.</string>
+    <string name="allocate">Allocate</string>
+    <string name="compare">Compare</string>
+    <string name="confirm_add">Add</string>
 </resources>

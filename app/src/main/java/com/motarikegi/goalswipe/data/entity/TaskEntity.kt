@@ -37,6 +37,13 @@ data class TaskEntity(
     val completedAt: Long? = null,
     @ColumnInfo(name = "priority")
     val priority: Int = 0,
+    // Eisenhower inputs
+    @ColumnInfo(name = "urgency")
+    val urgency: Int = 1, // 0..2
+    @ColumnInfo(name = "importance")
+    val importance: Int = 1, // 0..2
+    @ColumnInfo(name = "estimate_min")
+    val estimateMin: Int? = null,
     @ColumnInfo(name = "xp")
     val xp: Int = 10,
     // Franklin-style extensions

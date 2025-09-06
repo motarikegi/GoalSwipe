@@ -40,5 +40,19 @@
 - Use general terms only: “今週の指針（週テーマ）”, “ロール最優先”. No branded terms/cards.
 
 ## Notes
-- App version: 0.1.0; internal DB schema v7 (independent lifecycles).
+ - App version: 0.1.0; internal DB schema v8 (independent lifecycles).
 - All edits are logged in logs/ops.log. Apply incremental changes with tests per compile pass.
+
+## P0 – Quadrant → ABC (New)
+- DB: add tasks.urgency/importance/estimate_min (v8 migration) and indexes.
+- Domain: PriorityClassifier with due-imminent promotion and role weight hooks.
+- VM/Repo: upsertTaskClassified and observe weekly Q2 ratio.
+- UI (Daily): Quick add with urgency/importance toggles, estimate, ABC preview; apply classified add.
+- UI (Home): 2×2 quadrant grid (counts/top/estimate sum) leading to filtered lists.
+- Actions: one-tap delegate (Q3) / archive (Q4) suggestions with Undo.
+- Perf: quadrant list queries use new index; initial page size 50; <100ms switch.
+
+## Testing – Quadrant/ABC
+- Unit: classify boundaries, due-imminent promotion, role-weight, ranks, suggestions.
+- DAO: Q2 weekly counts; performance on 10k rows.
+- UI: ABC shown after add; suggestion chips apply state with Undo.

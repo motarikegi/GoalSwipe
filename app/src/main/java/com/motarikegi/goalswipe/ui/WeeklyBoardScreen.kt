@@ -8,13 +8,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
+import com.motarikegi.goalswipe.data.pref.UserPrefs
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun WeeklyBoardScreen(
@@ -23,19 +33,28 @@ fun WeeklyBoardScreen(
     onBack: (() -> Unit)? = null,
 ) {
     val roles by viewModel.roles.collectAsState(initial = emptyList())
-    val weekStart = remember { weekStartMillis() }
+    val context = LocalContext.current
+    val weekStart = remember { weekStartMillis(context) }
     val goals by viewModel.weeklyGoals(weekStart).collectAsState(initial = emptyList())
     val values by viewModel.repositoryValues().collectAsState(initial = emptyList())
+    val compass by viewModel.compass(weekStart).collectAsState(initial = emptyList())
     // 指針（テーマ）
     val guideline = viewModel.weeklyGuideline(weekStart).collectAsState(initial = null)
     val themesState = if (guideline.value != null) {
         viewModel.weeklyThemes(guideline.value!!.id).collectAsState(initial = emptyList())
     } else {
-        mutableStateOf(emptyList())
+        remember { mutableStateOf(emptyList<WeeklyThemeEntity>()) }
     }
     val themes = themesState.value
     var showThemeEditor by remember { mutableStateOf(false) }
     var showDiff by remember { mutableStateOf(false) }
+    var showAddFromTheme by remember { mutableStateOf(false) }
+    var selectedThemeIndex by remember { mutableStateOf(0) }
+    var selectedRoleIndex by remember { mutableStateOf(0) }
+    var compassGoalText by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    var summarizeBusy by remember { mutableStateOf(false) }
+    var allocateBusy by remember { mutableStateOf(false) }
 
     LaunchedEffect(weekStart) { viewModel.ensureWeeklyGuideline(weekStart) }
 
@@ -51,18 +70,30 @@ fun WeeklyBoardScreen(
                 }
             )
         },
-        floatingActionButton = {}
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = {
+                    if (themes.isNotEmpty() && roles.isNotEmpty()) {
+                        selectedThemeIndex = 0
+                        selectedRoleIndex = 0
+                        compassGoalText = themes.first().title
+                        showAddFromTheme = true
+                    }
+                },
+                modifier = Modifier.testTag("fab_add_to_compass")
+            ) { Text(stringResource(id = com.motarikegi.goalswipe.R.string.add_to_compass)) }
+        }
     ) { padding ->
         LazyColumn(modifier = modifier.fillMaxSize().padding(padding)) {
             item {
                 Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = { viewModel.allocateFromGuideline(weekStart) }, modifier = Modifier.padding(end = 8.dp)) { Text("指針から配分") }
-                    Button(onClick = { viewModel.summarizeFromCompass(weekStart) }, modifier = Modifier.padding(end = 8.dp)) { Text("コンパスから要約") }
+                    
                     OutlinedButton(onClick = { showDiff = true }) { Text("差分調整") }
                 }
             }
             item { Text("今週の指針（テーマ）", style = MaterialTheme.typography.titleMedium, color = Color.Black, modifier = Modifier.padding(8.dp)) }
-            items(themes, key = { it.id }) { t ->
+            items(themes, key = { "theme-" + it.id }) { t ->
                 ListItem(
                     headlineContent = { Text(t.title, color = Color.Black) },
                     supportingContent = {
@@ -71,12 +102,51 @@ fun WeeklyBoardScreen(
                 )
                 Divider()
             }
+            // Integrated compass list
+            if (themes.isEmpty()) {
+                item {
+                    Card(modifier = Modifier.padding(8.dp)) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text("No themes yet. Create one to plan the week.", color = Color.DarkGray)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = { showThemeEditor = true }) { Text("Add Theme") }
+                        }
+                    }
+                }
+            }
+            item { Text("Weekly Compass", style = MaterialTheme.typography.titleMedium, color = Color.Black, modifier = Modifier.padding(8.dp)) }
+            items(compass, key = { "compass-" + it.id }) { c ->
+                val roleName = roles.firstOrNull { it.id == c.roleId }?.name ?: "Role"
+                ListItem(
+                    headlineContent = { Text(c.goal, color = Color.Black, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    supportingContent = { Text(roleName, color = Color.DarkGray) }
+                )
+                Divider()
+            }
+            if (compass.isEmpty()) {
+                item {
+                    Card(modifier = Modifier.padding(8.dp)) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text("Compass is empty. Add from themes.", color = Color.DarkGray)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = {
+                                if (themes.isNotEmpty() && roles.isNotEmpty()) {
+                                    selectedThemeIndex = 0
+                                    selectedRoleIndex = 0
+                                    compassGoalText = themes.first().title
+                                    showAddFromTheme = true
+                                }
+                            }, enabled = themes.isNotEmpty() && roles.isNotEmpty()) { Text("Add to Compass") }
+                        }
+                    }
+                }
+            }
             item {
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                     OutlinedButton(onClick = { showThemeEditor = true }) { Text("テーマを追加") }
                 }
             }
-            items(roles, key = { it.id }) { role ->
+            items(roles, key = { "role-" + it.id }) { role ->
                 val itemsForRole = goals.filter { it.roleId == role.id }
                 ListItem(
                     headlineContent = { Text(role.name, color = Color.Black) },
@@ -118,6 +188,44 @@ fun WeeklyBoardScreen(
                 }
                 showThemeEditor = false
             }
+        )
+    }
+
+    if (showAddFromTheme) {
+        val themeTitles = themes.map { it.title }
+        val roleNames = roles.map { it.name }
+        AlertDialog(
+            onDismissRequest = { showAddFromTheme = false },
+            title = { Text("Add Theme to Compass") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(text = "Theme:")
+                    Text(text = themeTitles.getOrNull(selectedThemeIndex) ?: "-", color = Color.DarkGray)
+                    Spacer(Modifier.height(8.dp))
+                    Text(text = "Role:")
+                    Text(text = roleNames.getOrNull(selectedRoleIndex) ?: "-", color = Color.DarkGray)
+                    Spacer(Modifier.height(8.dp))
+                    TextField(value = compassGoalText, onValueChange = { compassGoalText = it }, label = { Text("Goal") })
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        OutlinedButton(onClick = { if (themes.isNotEmpty()) { selectedThemeIndex = (selectedThemeIndex + 1) % themes.size; compassGoalText = themes[selectedThemeIndex].title } }, modifier = Modifier.padding(end = 8.dp)) { Text("Next Theme") }
+                        OutlinedButton(onClick = { if (roles.isNotEmpty()) { selectedRoleIndex = (selectedRoleIndex + 1) % roles.size } }) { Text("Next Role") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val theme = themes.getOrNull(selectedThemeIndex)
+                    val role = roles.getOrNull(selectedRoleIndex)
+                    if (theme != null && role != null && compassGoalText.isNotBlank()) {
+                        viewModel.upsertCompassItem(weekStart, role.id, compassGoalText.trim(), theme.tagsCsv, priority = 1)
+                    }
+                    showAddFromTheme = false
+                }, enabled = themes.isNotEmpty() && roles.isNotEmpty() && compassGoalText.isNotBlank(), modifier = Modifier.testTag("btn_confirm_add_to_compass")) {
+                    Text(stringResource(id = com.motarikegi.goalswipe.R.string.confirm_add))
+                }
+            },
+            dismissButton = { TextButton(onClick = { showAddFromTheme = false }) { Text("Cancel") } }
         )
     }
 
@@ -205,14 +313,25 @@ private fun WeeklyGoalEditorDialog(
     )
 }
 
-private fun weekStartMillis(): Long {
+private fun weekStartMillis(context: Context): Long {
     val cal = Calendar.getInstance()
     cal.set(Calendar.HOUR_OF_DAY, 0)
     cal.set(Calendar.MINUTE, 0)
     cal.set(Calendar.SECOND, 0)
     cal.set(Calendar.MILLISECOND, 0)
     val dow = cal.get(Calendar.DAY_OF_WEEK)
-    val offset = when (dow) { Calendar.SUNDAY -> 6 else -> dow - Calendar.MONDAY }
+    val sundayStart = UserPrefs.isWeekStartSunday(context)
+    val offset = if (sundayStart) {
+        (dow - Calendar.SUNDAY + 7) % 7
+    } else {
+        if (dow == Calendar.SUNDAY) 6 else dow - Calendar.MONDAY
+    }
     cal.add(Calendar.DAY_OF_MONTH, -offset)
     return cal.timeInMillis
 }
+
+
+
+
+
+

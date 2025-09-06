@@ -59,7 +59,7 @@ import com.motarikegi.goalswipe.data.entity.CompassItemEntity
             WeeklyThemeEntity::class,
             CompassItemEntity::class,
         ],
-        version = 7,
+        version = 8,
         exportSchema = true,
     )
 abstract class AppDatabase : RoomDatabase() {
@@ -87,7 +87,15 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "goalswipe.db"
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { INSTANCE = it }
+        ).addMigrations(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+        ).build().also { INSTANCE = it }
             }
     }
 
@@ -344,6 +352,19 @@ abstract class AppDatabase : RoomDatabase() {
             )
             db.execSQL("CREATE INDEX IF NOT EXISTS index_compass_items_week_start ON compass_items(week_start)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_compass_items_role_id ON compass_items(role_id)")
+        }
+    }
+
+    private object MIGRATION_7_8 : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Add Eisenhower inputs to tasks
+            db.execSQL("ALTER TABLE tasks ADD COLUMN urgency INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN importance INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN estimate_min INTEGER")
+
+            // Index to speed quadrant filtering if needed
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_tasks_status_urg_imp ON tasks(status, urgency, importance)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_tasks_completed_at ON tasks(completed_at)")
         }
     }
 }

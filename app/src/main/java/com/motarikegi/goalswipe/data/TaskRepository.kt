@@ -29,6 +29,8 @@ import com.motarikegi.goalswipe.data.entity.CompassItemEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
+import java.time.Instant
+import com.motarikegi.goalswipe.domain.PriorityClassifier
 
 class TaskRepository(private val db: AppDatabase) {
     private val goalDao: GoalDao = db.goalDao()
@@ -55,9 +57,73 @@ class TaskRepository(private val db: AppDatabase) {
     fun observeTasksForGoal(goalId: Long): Flow<List<TaskEntity>> = taskDao.observeForGoal(goalId)
     fun observeCompletedTasks(): Flow<List<TaskEntity>> = taskDao.observeCompleted()
     suspend fun upsertTask(task: TaskEntity): Long = taskDao.upsert(task)
+    suspend fun upsertTaskClassified(task: TaskEntity): Long {
+        val dueAt = task.dueDate?.let { Instant.ofEpochMilli(it) }
+        val res = PriorityClassifier.classify(
+            urgency = task.urgency,
+            importance = task.importance,
+            dueAt = dueAt,
+            estimateMin = task.estimateMin,
+            roleWeight = 1.0,
+        )
+        val save = task.copy(abc = res.abc.toString(), order = res.rank)
+        return taskDao.upsert(save)
+    }
     suspend fun deleteTask(task: TaskEntity) = taskDao.delete(task)
 
     fun observeTotalXp(): Flow<Int> = taskDao.observeTotalXp().map { it ?: 0 }
+
+    fun observeWeeklyQ2Ratio(weekStart: Long): Flow<Float> {
+        val start = weekStart
+        val end = Calendar.getInstance().apply { timeInMillis = weekStart; add(Calendar.DAY_OF_MONTH, 7) }.timeInMillis
+        val total = taskDao.observeCompletedCountBetween(start, end)
+        val q2 = taskDao.observeCompletedQ2CountBetween(start, end)
+        return kotlinx.coroutines.flow.combine(total, q2) { t, q ->
+            if (t <= 0) 0f else (q.toFloat() / t.toFloat())
+        }
+    }
+
+    // Quadrant stats and lists
+    data class QuadrantCardData(
+        val count: Int,
+        val totalEstimate: Int,
+        val top: TaskEntity?,
+    )
+
+    fun observeQ1Card(): Flow<QuadrantCardData> =
+        kotlinx.coroutines.flow.combine(
+            taskDao.observeQ1Count(),
+            taskDao.observeQ1EstimateSum().map { it ?: 0 },
+            taskDao.observeQ1Top()
+        ) { c, s, t -> QuadrantCardData(c, s, t) }
+
+    fun observeQ2Card(): Flow<QuadrantCardData> =
+        kotlinx.coroutines.flow.combine(
+            taskDao.observeQ2Count(),
+            taskDao.observeQ2EstimateSum().map { it ?: 0 },
+            taskDao.observeQ2Top()
+        ) { c, s, t -> QuadrantCardData(c, s, t) }
+
+    fun observeQ3Card(): Flow<QuadrantCardData> =
+        kotlinx.coroutines.flow.combine(
+            taskDao.observeQ3Count(),
+            taskDao.observeQ3EstimateSum().map { it ?: 0 },
+            taskDao.observeQ3Top()
+        ) { c, s, t -> QuadrantCardData(c, s, t) }
+
+    fun observeQ4Card(): Flow<QuadrantCardData> =
+        kotlinx.coroutines.flow.combine(
+            taskDao.observeQ4Count(),
+            taskDao.observeQ4EstimateSum().map { it ?: 0 },
+            taskDao.observeQ4Top()
+        ) { c, s, t -> QuadrantCardData(c, s, t) }
+
+    fun observeQuadrantList(quadrant: Int): Flow<List<TaskEntity>> = when (quadrant) {
+        1 -> taskDao.observeQ1List()
+        2 -> taskDao.observeQ2List()
+        3 -> taskDao.observeQ3List()
+        else -> taskDao.observeQ4List()
+    }
 
     fun observeTodaySummary(): Flow<DailySummaryEntity?> = dailyDao.observeByDate(todayInt())
 

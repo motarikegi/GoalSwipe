@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 週間統合で追加したキーの日本語訳 -->
+    <string name="weekly_themes">週間テーマ</string>
+    <string name="weekly_compass_header">週間コンパス</string>
+    <string name="add_to_compass">コンパスに追加</string>
+    <string name="empty_themes_hint">まだテーマがありません。まずはテーマを作成してください。</string>
+    <string name="empty_compass_hint">コンパスが空です。テーマから追加してください。</string>
+    <string name="allocate">配分</string>
+    <string name="compare">差分確認</string>
+    <string name="confirm_add">追加</string>
+</resources>

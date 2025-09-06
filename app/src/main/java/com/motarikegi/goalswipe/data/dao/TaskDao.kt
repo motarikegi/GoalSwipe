@@ -62,4 +62,113 @@ interface TaskDao {
 
     @Query("UPDATE tasks SET delegated_to = :to, status = 'delegated', updated_at = :now WHERE id = :id")
     suspend fun delegateTo(id: Long, to: String, now: Long): Int
+
+    // Weekly Q2 ratio (completed within [start,end))
+    @Query("SELECT COUNT(*) FROM tasks WHERE is_completed = 1 AND completed_at >= :start AND completed_at < :end")
+    fun observeCompletedCountBetween(start: Long, end: Long): Flow<Int>
+
+    @Query(
+        "SELECT COUNT(*) FROM tasks WHERE is_completed = 1 AND completed_at >= :start AND completed_at < :end AND urgency < 1 AND importance >= 1"
+    )
+    fun observeCompletedQ2CountBetween(start: Long, end: Long): Flow<Int>
+
+    // Quadrant: Q1 (urgency>=1 AND importance>=1)
+    @Query(
+        "SELECT COUNT(*) FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency >= 1 AND importance >= 1"
+    )
+    fun observeQ1Count(): Flow<Int>
+
+    @Query(
+        "SELECT SUM(estimate_min) FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency >= 1 AND importance >= 1"
+    )
+    fun observeQ1EstimateSum(): Flow<Int?>
+
+    @Query(
+        "SELECT * FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency >= 1 AND importance >= 1 " +
+            "ORDER BY CASE abc WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 END, " +
+            "order_index ASC, due_date IS NULL, due_date ASC LIMIT 1"
+    )
+    fun observeQ1Top(): Flow<TaskEntity?>
+
+    // Quadrant: Q2 (urgency<1 AND importance>=1)
+    @Query(
+        "SELECT COUNT(*) FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency < 1 AND importance >= 1"
+    )
+    fun observeQ2Count(): Flow<Int>
+
+    @Query(
+        "SELECT SUM(estimate_min) FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency < 1 AND importance >= 1"
+    )
+    fun observeQ2EstimateSum(): Flow<Int?>
+
+    @Query(
+        "SELECT * FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency < 1 AND importance >= 1 " +
+            "ORDER BY CASE abc WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 END, " +
+            "order_index ASC, due_date IS NULL, due_date ASC LIMIT 1"
+    )
+    fun observeQ2Top(): Flow<TaskEntity?>
+
+    // Quadrant: Q3 (urgency>=1 AND importance<1)
+    @Query(
+        "SELECT COUNT(*) FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency >= 1 AND importance < 1"
+    )
+    fun observeQ3Count(): Flow<Int>
+
+    @Query(
+        "SELECT SUM(estimate_min) FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency >= 1 AND importance < 1"
+    )
+    fun observeQ3EstimateSum(): Flow<Int?>
+
+    @Query(
+        "SELECT * FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency >= 1 AND importance < 1 " +
+            "ORDER BY CASE abc WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 END, " +
+            "order_index ASC, due_date IS NULL, due_date ASC LIMIT 1"
+    )
+    fun observeQ3Top(): Flow<TaskEntity?>
+
+    // Quadrant: Q4 (urgency<1 AND importance<1)
+    @Query(
+        "SELECT COUNT(*) FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency < 1 AND importance < 1"
+    )
+    fun observeQ4Count(): Flow<Int>
+
+    @Query(
+        "SELECT SUM(estimate_min) FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency < 1 AND importance < 1"
+    )
+    fun observeQ4EstimateSum(): Flow<Int?>
+
+    @Query(
+        "SELECT * FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency < 1 AND importance < 1 " +
+            "ORDER BY CASE abc WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 END, " +
+            "order_index ASC, due_date IS NULL, due_date ASC LIMIT 1"
+    )
+    fun observeQ4Top(): Flow<TaskEntity?>
+
+    // Lists for quadrant routes
+    @Query(
+        "SELECT * FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency >= 1 AND importance >= 1 " +
+            "ORDER BY CASE abc WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 END, order_index ASC, due_date IS NULL, due_date ASC"
+    )
+    fun observeQ1List(): Flow<List<TaskEntity>>
+
+    @Query(
+        "SELECT * FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency < 1 AND importance >= 1 " +
+            "ORDER BY CASE abc WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 END, order_index ASC, due_date IS NULL, due_date ASC"
+    )
+    fun observeQ2List(): Flow<List<TaskEntity>>
+
+    @Query(
+        "SELECT * FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency >= 1 AND importance < 1 " +
+            "ORDER BY CASE abc WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 END, order_index ASC, due_date IS NULL, due_date ASC"
+    )
+    fun observeQ3List(): Flow<List<TaskEntity>>
+
+    @Query(
+        "SELECT * FROM tasks WHERE is_completed = 0 AND status != 'deleted' AND urgency < 1 AND importance < 1 " +
+            "ORDER BY CASE abc WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 END, order_index ASC, due_date IS NULL, due_date ASC"
+    )
+    fun observeQ4List(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE is_completed = 0 AND status != 'deleted'")
+    suspend fun listOpen(): List<TaskEntity>
 }

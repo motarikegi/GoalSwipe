@@ -17,6 +17,7 @@ import com.motarikegi.goalswipe.data.entity.WeeklyGuidelineEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity
 import com.motarikegi.goalswipe.data.entity.CompassItemEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
@@ -32,6 +33,15 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     fun compass(weekStart: Long): Flow<List<CompassItemEntity>> = repository.observeCompass(weekStart)
     fun weeklyCompass(weekStart: Long): Flow<List<WeeklyCompassItemEntity>> = repository.observeWeeklyCompass(weekStart)
     fun weeklyGoals(weekStart: Long): Flow<List<WeeklyGoalEntity>> = repository.observeWeeklyGoals(weekStart)
+    fun weeklyQ2Ratio(weekStart: Long): Flow<Float> = repository.observeWeeklyQ2Ratio(weekStart)
+
+    // Quadrant cards
+    val q1Card = repository.observeQ1Card()
+    val q2Card = repository.observeQ2Card()
+    val q3Card = repository.observeQ3Card()
+    val q4Card = repository.observeQ4Card()
+
+    fun quadrantList(quadrant: Int): Flow<List<TaskEntity>> = repository.observeQuadrantList(quadrant)
 
     fun addGoal(title: String, description: String? = null, priority: Int = 0, targetDate: Long? = null) {
         viewModelScope.launch {
@@ -47,7 +57,14 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 
-    fun addTask(goalId: Long, title: String, note: String? = null, priority: Int = 0, dueDate: Long? = null, xp: Int = 10) {
+    fun addTask(
+        goalId: Long,
+        title: String,
+        note: String? = null,
+        priority: Int = 0,
+        dueDate: Long? = null,
+        xp: Int = 10,
+    ) {
         viewModelScope.launch {
             try {
                 Log.d("GoalSwipe", "VM addTask: goalId=$goalId, title=$title, dueDate=$dueDate, xp=$xp")
@@ -57,6 +74,40 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
                 Log.d("GoalSwipe", "VM addTask inserted id=$id")
             } catch (t: Throwable) {
                 Log.e("GoalSwipe", "VM addTask failed", t)
+            }
+        }
+    }
+
+    fun addTaskClassified(
+        goalId: Long,
+        title: String,
+        note: String? = null,
+        priority: Int = 0,
+        dueDate: Long? = null,
+        xp: Int = 10,
+        urgency: Int = 1,
+        importance: Int = 1,
+        estimateMin: Int? = null,
+    ) {
+        viewModelScope.launch {
+            try {
+                Log.d("GoalSwipe", "VM addTaskClassified: goalId=$goalId, title=$title, dueDate=$dueDate, xp=$xp, u=$urgency, i=$importance, est=$estimateMin")
+                val id = repository.upsertTaskClassified(
+                    TaskEntity(
+                        goalId = goalId,
+                        title = title,
+                        note = note,
+                        priority = priority,
+                        dueDate = dueDate,
+                        xp = xp,
+                        urgency = urgency,
+                        importance = importance,
+                        estimateMin = estimateMin,
+                    )
+                )
+                Log.d("GoalSwipe", "VM addTaskClassified inserted id=$id")
+            } catch (t: Throwable) {
+                Log.e("GoalSwipe", "VM addTaskClassified failed", t)
             }
         }
     }
@@ -92,6 +143,10 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         viewModelScope.launch { repository.upsertWeeklyCompassItem(WeeklyCompassItemEntity(weekStart = weekStart, roleId = roleId, goal = goal, notes = notes)) }
     }
 
+    fun upsertCompassItem(weekStart: Long, roleId: Long, goal: String, themeTag: String?, priority: Int = 1) {
+        viewModelScope.launch { repository.upsertCompassItem(weekStart, roleId, goal, themeTag, priority) }
+    }
+
     fun upsertWeeklyGoal(
         weekStart: Long,
         roleId: Long,
@@ -105,15 +160,19 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     }
 
     fun allocateFromGuideline(weekStart: Long) {
-        viewModelScope.launch { repository.allocateFromGuideline(weekStart) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                repository.allocateFromGuideline(weekStart)
+            } catch (t: Throwable) {
+                Log.e("GoalSwipe", "VM allocateFromGuideline failed", t)
+            }
+        }
     }
 
-    fun summarizeFromCompass(weekStart: Long) {
-        viewModelScope.launch { repository.summarizeFromCompass(weekStart) }
-    }
+    // summarizeFromCompass removed: feature deprecated/removed
 
     fun ensureWeeklyGuideline(weekStart: Long) {
-        viewModelScope.launch { repository.ensureWeeklyGuideline(weekStart) }
+        viewModelScope.launch(Dispatchers.IO) { repository.ensureWeeklyGuideline(weekStart) }
     }
 
     fun upsertWeeklyTheme(guidelineId: Long, title: String, priority: Int, tagsCsv: String?, notes: String?) {

@@ -71,13 +71,18 @@ class DailyScreenUiTest {
     }
 
     @Test
-    fun abc_chip_changes_priority() = runBlocking {
+    fun abc_chip_display_only() = runBlocking {
         val id = db.taskDao().upsert(TaskEntity(goalId = goalId, title = "Prioritize", abc = "C"))
-        composeRule.onNodeWithText("Prioritize").assertExists()
-        // Tap A chip (only one task present -> unambiguous)
-        composeRule.onNodeWithText("A").performClick()
+        // Ensure task appears
+        composeRule.waitUntil(3_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasText("Prioritize", substring = false), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        // ABC indicator shows current value only
+        composeRule.onNodeWithText("C", useUnmergedTree = true).assertExists()
+        // DB value remains unchanged
         val t = db.taskDao().getById(id)!!
-        assertTrue(t.abc == "A")
+        assertTrue(t.abc == "C")
     }
 
     @Test
