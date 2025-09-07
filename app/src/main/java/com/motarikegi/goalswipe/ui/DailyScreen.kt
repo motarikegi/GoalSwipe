@@ -99,12 +99,12 @@ fun DailyScreen(
             }
         }
 
-        // Compact Weekly Compass (collapsible)
+        // ロール最優先（折りたたみ）
         var collapsed by rememberSaveable { mutableStateOf(false) }
         Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
             Column(modifier = Modifier.padding(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("週間コンパス", style = MaterialTheme.typography.titleSmall, color = Color.Black)
+                    Text("ロール最優先", style = MaterialTheme.typography.titleSmall, color = Color.Black)
                     Spacer(Modifier.width(8.dp))
                     val rolesCount = roles.size
                     val itemsCount = compass.size
@@ -282,7 +282,7 @@ fun DailyScreen(
             title = { Text("使い方のヒント") },
             text = {
                 Column {
-                    Text("・週間コンパス: 役割ごとに『追加/編集』で最優先ゴールを入力")
+                    Text("・ロール最優先: 役割ごとに『追加/編集』で最優先ゴールを入力")
                     Text("・タスク: 左→右で進行中、右→左で完了")
                     Text("・ABC: チップをタップで優先度切替、↑↓で順番調整")
                     Text("・行ボタン: ➞繰越 / ✕削除 / @委任 / □時間ブロック")
@@ -296,7 +296,7 @@ fun DailyScreen(
     if (editingRoleId != null) {
         AlertDialog(
             onDismissRequest = { editingRoleId = null },
-            title = { Text("週間コンパス: 役割の最優先ゴール") },
+            title = { Text("ロール最優先: 役割の最優先ゴール") },
             text = { TextField(value = compassText, onValueChange = { compassText = it }, label = { Text("ゴール") }) },
             confirmButton = {
                 TextButton(onClick = {
@@ -317,7 +317,7 @@ private fun WeeklyCompassPanel(
     onAddForRole: (Long) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-        Text("週間コンパス", style = MaterialTheme.typography.titleMedium, color = Color.Black)
+        Text("ロール最優先", style = MaterialTheme.typography.titleMedium, color = Color.Black)
         roles.forEach { (id, name) ->
             val goal = items.firstOrNull { it.first == id }?.second
             Row(
@@ -616,7 +616,7 @@ private fun WeeklyCompassPanelCompact(
     onAddForRole: (Long) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-        Text("週間コンパス", style = MaterialTheme.typography.titleMedium, color = Color.Black)
+        Text("ロール最優先", style = MaterialTheme.typography.titleMedium, color = Color.Black)
         val display = roles.take(2)
         val remain = (roles.size - display.size).coerceAtLeast(0)
         display.forEach { (id, name) ->

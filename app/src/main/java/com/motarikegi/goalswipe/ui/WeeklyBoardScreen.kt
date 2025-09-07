@@ -114,7 +114,7 @@ fun WeeklyBoardScreen(
                     }
                 }
             }
-            item { Text("Weekly Compass", style = MaterialTheme.typography.titleMedium, color = Color.Black, modifier = Modifier.padding(8.dp)) }
+            item { Text("ロール最優先", style = MaterialTheme.typography.titleMedium, color = Color.Black, modifier = Modifier.padding(8.dp)) }
             items(compass, key = { "compass-" + it.id }) { c ->
                 val roleName = roles.firstOrNull { it.id == c.roleId }?.name ?: "Role"
                 ListItem(
@@ -127,7 +127,7 @@ fun WeeklyBoardScreen(
                 item {
                     Card(modifier = Modifier.padding(8.dp)) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Compass is empty. Add from themes.", color = Color.DarkGray)
+                            Text("未設定です。週テーマから追加してください。", color = Color.DarkGray)
                             Spacer(Modifier.height(8.dp))
                             OutlinedButton(onClick = {
                                 if (themes.isNotEmpty() && roles.isNotEmpty()) {
@@ -136,7 +136,7 @@ fun WeeklyBoardScreen(
                                     compassGoalText = themes.first().title
                                     showAddFromTheme = true
                                 }
-                            }, enabled = themes.isNotEmpty() && roles.isNotEmpty()) { Text("Add to Compass") }
+                            }, enabled = themes.isNotEmpty() && roles.isNotEmpty()) { Text("テーマから追加") }
                         }
                     }
                 }
@@ -196,7 +196,7 @@ fun WeeklyBoardScreen(
         val roleNames = roles.map { it.name }
         AlertDialog(
             onDismissRequest = { showAddFromTheme = false },
-            title = { Text("Add Theme to Compass") },
+            title = { Text("週テーマから追加") },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(text = "Theme:")
