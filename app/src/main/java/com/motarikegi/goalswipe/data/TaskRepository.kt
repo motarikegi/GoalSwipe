@@ -7,7 +7,6 @@ import com.motarikegi.goalswipe.data.dao.GoalDao
 import com.motarikegi.goalswipe.data.dao.JournalDao
 import com.motarikegi.goalswipe.data.dao.RoleDao
 import com.motarikegi.goalswipe.data.dao.TaskDao
-import com.motarikegi.goalswipe.data.dao.WeeklyCompassDao
 import com.motarikegi.goalswipe.data.dao.ValueDao
 import com.motarikegi.goalswipe.data.dao.WeeklyGoalDao
 import com.motarikegi.goalswipe.data.dao.TaskValueXrefDao
@@ -19,7 +18,6 @@ import com.motarikegi.goalswipe.data.entity.GoalEntity
 import com.motarikegi.goalswipe.data.entity.JournalEntryEntity
 import com.motarikegi.goalswipe.data.entity.RoleEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
-import com.motarikegi.goalswipe.data.entity.WeeklyCompassItemEntity
 import com.motarikegi.goalswipe.data.entity.ValueEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGoalEntity
 import com.motarikegi.goalswipe.data.entity.ReviewSummaryEntity
@@ -37,7 +35,6 @@ class TaskRepository(private val db: AppDatabase) {
     private val taskDao: TaskDao = db.taskDao()
     private val dailyDao: DailySummaryDao = db.dailySummaryDao()
     private val roleDao: RoleDao = db.roleDao()
-    private val weeklyDao: WeeklyCompassDao = db.weeklyCompassDao()
     private val journalDao: JournalDao = db.journalDao()
     private val eventDao: EventLogDao = db.eventLogDao()
     private val valueDao: ValueDao = db.valueDao()
@@ -183,9 +180,7 @@ class TaskRepository(private val db: AppDatabase) {
     }
     suspend fun isRoleNameDuplicate(name: String): Boolean = roleDao.findByName(name) != null
 
-    // Weekly compass
-    fun observeWeeklyCompass(weekStart: Long): Flow<List<WeeklyCompassItemEntity>> = weeklyDao.observeByWeek(weekStart)
-    suspend fun upsertWeeklyCompassItem(item: WeeklyCompassItemEntity): Long = weeklyDao.upsert(item)
+    // Weekly compass (legacy removed): use Compass API
 
     // Journal
     suspend fun upsertJournal(dateStart: Long, body: String): Long = journalDao.upsert(

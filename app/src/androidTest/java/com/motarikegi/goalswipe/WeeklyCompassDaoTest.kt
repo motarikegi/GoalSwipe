@@ -6,7 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.motarikegi.goalswipe.data.AppDatabase
 import com.motarikegi.goalswipe.data.entity.RoleEntity
-import com.motarikegi.goalswipe.data.entity.WeeklyCompassItemEntity
+import com.motarikegi.goalswipe.data.entity.CompassItemEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -34,12 +34,11 @@ class WeeklyCompassDaoTest {
     fun upsert_and_observe_by_week() = runBlocking {
         val roleId = db.roleDao().upsert(RoleEntity(name = "Parent")).toLong()
         val week = 1_700_000_000_000L
-        db.weeklyCompassDao().upsert(
-            WeeklyCompassItemEntity(weekStart = week, roleId = roleId, goal = "Quality time", notes = null)
+        db.compassDao().upsert(
+            CompassItemEntity(weekStart = week, roleId = roleId, goal = "Quality time", themeTag = null, priority = 1)
         )
-        val list = db.weeklyCompassDao().observeByWeek(week).first()
+        val list = db.compassDao().observeByWeek(week).first()
         assertEquals(1, list.size)
         assertEquals("Quality time", list.first().goal)
     }
 }
-

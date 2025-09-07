@@ -10,7 +10,6 @@ import com.motarikegi.goalswipe.data.TaskRepository
 import com.motarikegi.goalswipe.data.entity.GoalEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
 import com.motarikegi.goalswipe.data.entity.RoleEntity
-import com.motarikegi.goalswipe.data.entity.WeeklyCompassItemEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGoalEntity
 import com.motarikegi.goalswipe.data.entity.ValueEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGuidelineEntity
@@ -31,7 +30,6 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     fun weeklyGuideline(weekStart: Long): Flow<WeeklyGuidelineEntity?> = repository.observeWeeklyGuideline(weekStart)
     fun weeklyThemes(guidelineId: Long): Flow<List<WeeklyThemeEntity>> = repository.observeWeeklyThemes(guidelineId)
     fun compass(weekStart: Long): Flow<List<CompassItemEntity>> = repository.observeCompass(weekStart)
-    fun weeklyCompass(weekStart: Long): Flow<List<WeeklyCompassItemEntity>> = repository.observeWeeklyCompass(weekStart)
     fun weeklyGoals(weekStart: Long): Flow<List<WeeklyGoalEntity>> = repository.observeWeeklyGoals(weekStart)
     fun weeklyQ2Ratio(weekStart: Long): Flow<Float> = repository.observeWeeklyQ2Ratio(weekStart)
 
@@ -138,10 +136,6 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     }
 
     suspend fun isRoleNameDuplicate(name: String): Boolean = repository.isRoleNameDuplicate(name)
-
-    fun upsertWeeklyCompassItem(weekStart: Long, roleId: Long, goal: String, notes: String?) {
-        viewModelScope.launch { repository.upsertWeeklyCompassItem(WeeklyCompassItemEntity(weekStart = weekStart, roleId = roleId, goal = goal, notes = notes)) }
-    }
 
     fun upsertCompassItem(weekStart: Long, roleId: Long, goal: String, themeTag: String?, priority: Int = 1) {
         viewModelScope.launch { repository.upsertCompassItem(weekStart, roleId, goal, themeTag, priority) }

@@ -99,7 +99,7 @@ class DailyScreenUiTest {
         composeRule.onNodeWithText("保存", useUnmergedTree = true).assertExists()
         // UIとDBの連携確認: 直接VM経由で保存→UIが"編集"に変わることを確認
         val week = weekStartLikeUi()
-        vm.upsertWeeklyCompassItem(week, roleId, "Quality time", null)
+        vm.upsertCompassItem(week, roleId, "Quality time", themeTag = null, priority = 1)
         composeRule.waitUntil(3_000) {
             composeRule.onAllNodes(hasText("編集", substring = false), useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()

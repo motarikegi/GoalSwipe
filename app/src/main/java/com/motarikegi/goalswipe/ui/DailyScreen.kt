@@ -37,7 +37,7 @@ fun DailyScreen(
     val goals by viewModel.goals.collectAsState(initial = emptyList())
     val tasks by viewModel.pendingTasks.collectAsState(initial = emptyList())
     val weekStart = remember { weekStartMillis() }
-    val compass by viewModel.weeklyCompass(weekStart).collectAsState(initial = emptyList())
+    val compass by viewModel.compass(weekStart).collectAsState(initial = emptyList())
 
     val context = LocalContext.current
     var showHelp by remember { mutableStateOf(false) }
@@ -301,7 +301,7 @@ fun DailyScreen(
             confirmButton = {
                 TextButton(onClick = {
                     val roleId = editingRoleId!!
-                    viewModel.upsertWeeklyCompassItem(weekStart, roleId, compassText.trim(), null)
+                    viewModel.upsertCompassItem(weekStart, roleId, compassText.trim(), themeTag = null, priority = 1)
                     editingRoleId = null
                 }, enabled = compassText.isNotBlank()) { Text("保存") }
             },

@@ -12,7 +12,6 @@ import com.motarikegi.goalswipe.data.dao.GoalDao
 import com.motarikegi.goalswipe.data.dao.JournalDao
 import com.motarikegi.goalswipe.data.dao.RoleDao
 import com.motarikegi.goalswipe.data.dao.TaskDao
-import com.motarikegi.goalswipe.data.dao.WeeklyCompassDao
 import com.motarikegi.goalswipe.data.dao.ValueDao
 import com.motarikegi.goalswipe.data.dao.WeeklyGoalDao
 import com.motarikegi.goalswipe.data.dao.TaskValueXrefDao
@@ -25,7 +24,6 @@ import com.motarikegi.goalswipe.data.entity.GoalEntity
 import com.motarikegi.goalswipe.data.entity.JournalEntryEntity
 import com.motarikegi.goalswipe.data.entity.RoleEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
-import com.motarikegi.goalswipe.data.entity.WeeklyCompassItemEntity
 import com.motarikegi.goalswipe.data.entity.ValueEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGoalEntity
 import com.motarikegi.goalswipe.data.entity.TaskValueXrefEntity
@@ -44,7 +42,6 @@ import com.motarikegi.goalswipe.data.entity.CompassItemEntity
             TaskEntity::class,
             DailySummaryEntity::class,
             RoleEntity::class,
-            WeeklyCompassItemEntity::class,
             JournalEntryEntity::class,
             EventLogEntity::class,
             ValueEntity::class,
@@ -59,7 +56,7 @@ import com.motarikegi.goalswipe.data.entity.CompassItemEntity
             WeeklyThemeEntity::class,
             CompassItemEntity::class,
         ],
-        version = 8,
+        version = 9,
         exportSchema = true,
     )
 abstract class AppDatabase : RoomDatabase() {
@@ -67,7 +64,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun dailySummaryDao(): DailySummaryDao
     abstract fun roleDao(): RoleDao
-    abstract fun weeklyCompassDao(): WeeklyCompassDao
+    // weeklyCompassDao removed (legacy table dropped)
     abstract fun journalDao(): JournalDao
     abstract fun eventLogDao(): EventLogDao
     abstract fun valueDao(): ValueDao
@@ -95,6 +92,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_5_6,
             MIGRATION_6_7,
             MIGRATION_7_8,
+            MIGRATION_8_9,
         ).build().also { INSTANCE = it }
             }
     }
@@ -365,6 +363,24 @@ abstract class AppDatabase : RoomDatabase() {
             // Index to speed quadrant filtering if needed
             db.execSQL("CREATE INDEX IF NOT EXISTS index_tasks_status_urg_imp ON tasks(status, urgency, importance)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_tasks_completed_at ON tasks(completed_at)")
+        }
+    }
+
+    private object MIGRATION_8_9 : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Migrate legacy weekly_compass_items into compass_items (best-effort)
+            // Missing fields are defaulted: theme_tag=NULL, priority=1, status='open', value_id=NULL, updated_at=now
+            db.execSQL(
+                """
+                INSERT INTO compass_items (week_start, role_id, goal, theme_tag, priority, status, value_id, updated_at)
+                SELECT week_start, role_id, goal, NULL AS theme_tag, 1 AS priority, 'open' AS status, NULL AS value_id, strftime('%s','now')*1000 AS updated_at
+                FROM weekly_compass_items
+                """.trimIndent()
+            )
+            // Drop legacy table and its indexes
+            db.execSQL("DROP INDEX IF EXISTS index_weekly_compass_items_week_start")
+            db.execSQL("DROP INDEX IF EXISTS index_weekly_compass_items_role_id")
+            db.execSQL("DROP TABLE IF EXISTS weekly_compass_items")
         }
     }
 }
