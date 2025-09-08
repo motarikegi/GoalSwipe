@@ -47,6 +47,8 @@ fun WeeklyBoardScreen(
     }
     val themes = themesState.value
     var showThemeEditor by remember { mutableStateOf(false) }
+    var editingTheme by remember { mutableStateOf<WeeklyThemeEntity?>(null) }
+    var deletingTheme by remember { mutableStateOf<WeeklyThemeEntity?>(null) }
     var showDiff by remember { mutableStateOf(false) }
     var showAddFromTheme by remember { mutableStateOf(false) }
     var selectedThemeIndex by remember { mutableStateOf(0) }
@@ -102,6 +104,19 @@ fun WeeklyBoardScreen(
                 )
                 Divider()
             }
+            // テーマ管理（簡易）
+            item {
+                if (themes.isNotEmpty()) {
+                    var idx by remember { mutableStateOf(0) }
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = "編集対象: ${themes.getOrNull(idx)?.title ?: "-"}", color = Color.DarkGray, modifier = Modifier.weight(1f))
+                        OutlinedButton(onClick = { editingTheme = themes[idx] }, modifier = Modifier.padding(end = 8.dp)) { Text("編集") }
+                        OutlinedButton(onClick = { deletingTheme = themes[idx] }, modifier = Modifier.padding(end = 8.dp)) { Text("削除") }
+                        OutlinedButton(onClick = { if (themes.isNotEmpty()) idx = (idx + 1) % themes.size }) { Text("次へ") }
+                    }
+                }
+            }
+
             // Integrated compass list
             if (themes.isEmpty()) {
                 item {
@@ -121,6 +136,11 @@ fun WeeklyBoardScreen(
                     headlineContent = { Text(c.goal, color = Color.Black, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     supportingContent = { Text(roleName, color = Color.DarkGray) }
                 )
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Spacer(Modifier.width(0.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(0.dp))
+                }
                 Divider()
             }
             if (compass.isEmpty()) {
@@ -188,6 +208,27 @@ fun WeeklyBoardScreen(
                 }
                 showThemeEditor = false
             }
+        )
+    }
+
+    if (editingTheme != null) {
+        ThemeEditDialog(
+            theme = editingTheme!!,
+            onDismiss = { editingTheme = null },
+            onConfirm = { updated ->
+                viewModel.updateWeeklyTheme(updated)
+                editingTheme = null
+            }
+        )
+    }
+
+    if (deletingTheme != null) {
+        AlertDialog(
+            onDismissRequest = { deletingTheme = null },
+            title = { Text("テーマを削除しますか？") },
+            text = { Text("この操作は取り消せません。") },
+            confirmButton = { TextButton(onClick = { viewModel.deleteWeeklyTheme(deletingTheme!!); deletingTheme = null }) { Text("削除") } },
+            dismissButton = { TextButton(onClick = { deletingTheme = null }) { Text("キャンセル") } }
         )
     }
 
@@ -328,6 +369,52 @@ private fun weekStartMillis(context: Context): Long {
     }
     cal.add(Calendar.DAY_OF_MONTH, -offset)
     return cal.timeInMillis
+}
+
+@Composable
+private fun ThemeEditDialog(
+    theme: WeeklyThemeEntity,
+    onDismiss: () -> Unit,
+    onConfirm: (WeeklyThemeEntity) -> Unit,
+) {
+    var title by remember { mutableStateOf(theme.title) }
+    var priority by remember { mutableStateOf(theme.priority) }
+    var tags by remember { mutableStateOf(theme.tagsCsv ?: "") }
+    var notes by remember { mutableStateOf(theme.notes ?: "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("テーマを編集") },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                TextField(value = title, onValueChange = { title = it }, label = { Text("タイトル") })
+                Spacer(Modifier.height(8.dp))
+                Text("優先度")
+                Row { (1..3).forEach { p -> AssistChip(onClick = { priority = p }, label = { Text(p.toString()) }, modifier = Modifier.padding(end = 6.dp), enabled = true) } }
+                Spacer(Modifier.height(8.dp))
+                TextField(value = tags, onValueChange = { tags = it }, label = { Text("タグ（カンマ区切り）") })
+                Spacer(Modifier.height(8.dp))
+                TextField(value = notes, onValueChange = { notes = it }, label = { Text("メモ(任意)") })
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirm(
+                        theme.copy(
+                            title = title.trim(),
+                            priority = priority,
+                            tagsCsv = tags.ifBlank { null },
+                            notes = notes.ifBlank { null },
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    )
+                },
+                enabled = title.isNotBlank()
+            ) { Text("保存") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } }
+    )
 }
 
 

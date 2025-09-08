@@ -1,61 +1,22 @@
 <resources>
     <string name="app_name">GoalSwipe</string>
-    <string name="title_daily_page">今日のページ</string>
-    <string name="action_add_task">＋タスク</string>
-    <string name="action_add_goal">＋ゴール</string>
-    <string name="action_help">ヘルプ</string>
 
-    <string name="weekly_compass">週間コンパス</string>
-    <string name="unset">未設定</string>
-    <string name="add">追加</string>
-    <string name="edit">編集</string>
+    <!-- Onboarding -->
+    <string name="onb_title">Onboarding</string>
+    <string name="onb_step_values">Values</string>
+    <string name="onb_step_roles">Roles</string>
+    <string name="onb_step_weekly">Weekly Guideline</string>
+    <string name="onb_step_daily">Daily Tasks</string>
+    <string name="onb_next">Next</string>
+    <string name="onb_prev">Back</string>
+    <string name="onb_reset">Reset</string>
+    <string name="help">Help</string>
 
-    <string name="today_tasks_title">今日のタスク (ABC優先)</string>
-    <string name="empty_tasks">まだタスクがありません</string>
-    <string name="hint_swipe">・左スワイプ: 完了  右スワイプ: 進行中</string>
-    <string name="hint_abc">・A/B/Cをタップで優先度切替</string>
-    <string name="hint_actions">・➞ 繰越、✕ 削除、@ 委任、□ ブロック</string>
+    <!-- A11y -->
+    <string name="a11y_role_color">Role color</string>
+    <string name="a11y_card">Card</string>
 
-    <string name="inprogress_bullet">• 進行中</string>
-    <string name="completed_check">✓ 完了</string>
-
-    <string name="delegate_title">委任先</string>
-    <string name="delegate_label">相手名またはメール</string>
-    <string name="send">送信</string>
-    <string name="cancel">キャンセル</string>
-    <string name="close">閉じる</string>
-    <string name="decide">決定</string>
-    <string name="select">選択</string>
-
-    <string name="dialog_add_task">タスクを追加</string>
-    <string name="ask_add_goal_first">先にゴールを追加してください。</string>
-    <string name="add_goal">ゴールを追加</string>
-    <string name="select_goal">ゴールを選択</string>
-    <string name="task_name">タスク名</string>
-    <string name="note_optional">メモ(任意)</string>
-    <string name="xp">XP</string>
-    <string name="due">期限</string>
-
-    <string name="dialog_add_goal">ゴールを追加</string>
-    <string name="title">タイトル</string>
-    <string name="description_optional">説明(任意)</string>
-    <string name="target_date">目標日付</string>
-
-    <string name="help_title">使い方のヒント</string>
-    <string name="help_compass">・週間コンパス: 役割ごとに『追加/編集』で最優先ゴールを入力</string>
-    <string name="help_tasks">・タスク: 左→右で進行中、右→左で完了</string>
-    <string name="help_abc">・ABC: チップで優先度切替、↑↓で順番調整</string>
-    <string name="help_actions">・行ボタン: ➞繰越 / ✕削除 / @委任 / □時間ブロック</string>
-    <string name="help_note">・ノート: 画面下で今日のメモを保存</string>
-
-    <string name="today_note_label">今日のノート</string>
-    <!-- Added for weekly integration (English placeholders to avoid mojibake) -->
-    <string name="weekly_themes">Weekly Themes</string>
-    <string name="weekly_compass_header">Weekly Compass</string>
+    <!-- Weekly board buttons used elsewhere -->
     <string name="add_to_compass">Add to Compass</string>
-    <string name="empty_themes_hint">No themes yet. Create one to plan the week.</string>
-    <string name="empty_compass_hint">Compass is empty. Add from themes.</string>
-    <string name="allocate">Allocate</string>
-    <string name="compare">Compare</string>
     <string name="confirm_add">Add</string>
 </resources>

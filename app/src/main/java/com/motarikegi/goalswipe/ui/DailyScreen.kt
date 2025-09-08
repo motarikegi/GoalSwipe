@@ -100,7 +100,7 @@ fun DailyScreen(
         }
 
         // ロール最優先（折りたたみ）
-        var collapsed by rememberSaveable { mutableStateOf(false) }
+        var collapsed by rememberSaveable { mutableStateOf(true) }
         Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
             Column(modifier = Modifier.padding(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -110,10 +110,8 @@ fun DailyScreen(
                     val itemsCount = compass.size
                     AssistChip(onClick = {}, label = { Text("役割 ${rolesCount}・指針 ${itemsCount}") })
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = {
-                        collapsed = !collapsed
-                        UserPrefs.setDailyCompassCollapsed(context, collapsed)
-                    }) { Text(if (collapsed) "展開" else "折りたたむ") }
+                    // 日画面では既定で非表示のまま（重複回避）。トグルは無効化。
+                    TextButton(onClick = { /* no-op */ }) { Text(if (collapsed) "展開" else "折りたたむ") }
                     TextButton(onClick = { onNavigateWeekly?.invoke() }) { Text("週画面へ") }
                 }
                 if (!collapsed) {

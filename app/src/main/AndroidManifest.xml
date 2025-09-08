@@ -23,6 +23,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- MVP skeleton entry (not launcher). Enable as launcher if needed. -->
+        <activity
+            android:name=".mvp.MvpMainActivity"
+            android:exported="true"
+            android:label="MVP Skeleton"
+            android:theme="@style/Theme.GoalSwipe" />
     </application>
 
 </manifest>

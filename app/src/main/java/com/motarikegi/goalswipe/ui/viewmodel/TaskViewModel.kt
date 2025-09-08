@@ -15,6 +15,8 @@ import com.motarikegi.goalswipe.data.entity.ValueEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGuidelineEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity
 import com.motarikegi.goalswipe.data.entity.CompassItemEntity
+import com.motarikegi.goalswipe.data.entity.MissionEntity
+import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,6 +29,7 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     val todaySummary = repository.observeTodaySummary()
     val roles: Flow<List<RoleEntity>> = repository.observeRoles()
     fun repositoryValues(): Flow<List<ValueEntity>> = repository.observeValues()
+    fun missions(): Flow<List<MissionEntity>> = repository.observeMissions()
     fun weeklyGuideline(weekStart: Long): Flow<WeeklyGuidelineEntity?> = repository.observeWeeklyGuideline(weekStart)
     fun weeklyThemes(guidelineId: Long): Flow<List<WeeklyThemeEntity>> = repository.observeWeeklyThemes(guidelineId)
     fun compass(weekStart: Long): Flow<List<CompassItemEntity>> = repository.observeCompass(weekStart)
@@ -173,6 +176,14 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         viewModelScope.launch { repository.upsertWeeklyTheme(guidelineId, title, priority, tagsCsv, notes) }
     }
 
+    fun updateWeeklyTheme(theme: com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity) {
+        viewModelScope.launch { repository.updateWeeklyTheme(theme) }
+    }
+
+    fun deleteWeeklyTheme(theme: com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity) {
+        viewModelScope.launch { repository.deleteWeeklyTheme(theme) }
+    }
+
     fun saveJournal(dateStart: Long, body: String) {
         viewModelScope.launch { repository.upsertJournal(dateStart, body) }
     }
@@ -188,6 +199,24 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     fun blockTask(taskId: Long, startAt: Long, endAt: Long) {
         viewModelScope.launch { repository.blockTask(taskId, startAt, endAt) }
     }
+
+    // Missions
+    fun addMission(valueId: Long, title: String, statement: String?) {
+        viewModelScope.launch { repository.upsertMission(valueId, title, statement) }
+    }
+
+    // Milestones
+    fun addMilestone(planId: Long, title: String, dueDate: Long?, goalId: Long?) {
+        viewModelScope.launch { repository.upsertMilestone(planId, title, dueDate, goalId) }
+    }
+
+    suspend fun ensureMonthlyPlan(monthStart: Long): Long = repository.ensureMonthlyPlan(monthStart)
+
+    fun observeMilestones(planId: Long): kotlinx.coroutines.flow.Flow<List<MonthlyMilestoneEntity>> =
+        repository.observeMilestones(planId)
+
+    fun monthlyMaster(monthStart: Long): kotlinx.coroutines.flow.Flow<List<TaskEntity>> =
+        repository.observeMonthlyMaster(monthStart)
 
     fun delegateTask(taskId: Long, to: String) {
         viewModelScope.launch { repository.delegateTask(taskId, to) }

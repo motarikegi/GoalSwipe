@@ -1,0 +1,41 @@
+{
+  "values": [
+    { "name": "成長", "color": null },
+    { "name": "家族", "color": null },
+    { "name": "健康", "color": null }
+  ],
+  "roles": [
+    { "name": "開発" },
+    { "name": "家族" },
+    { "name": "学習" }
+  ],
+  "weekly_guideline": {
+    "week_start": "auto",
+    "themes": [
+      { "title": "深い作業を1日2時間", "tags": "value:成長", "priority": 2 },
+      { "title": "家族時間の質の向上", "tags": "value:家族", "priority": 3 },
+      { "title": "毎日30分の運動", "tags": "value:健康", "priority": 1 }
+    ]
+  },
+  "goals": [
+    { "title": "四半期の成果レビューをまとめる" },
+    { "title": "家族旅行の計画を立てる" }
+  ],
+  "compass_items": [
+    { "role": "開発", "goal": "深い作業ブロックで設計を進める", "priority": 1, "theme_tag": "value:成長" },
+    { "role": "家族", "goal": "週末の家族イベントを1件入れる", "priority": 1, "theme_tag": "value:家族" }
+  ],
+  "tasks": [
+    { "goal_title": "四半期の成果レビューをまとめる", "title": "レビュー下書き作成", "urgency": 1, "importance": 2, "estimate_min": 90 },
+    { "goal_title": "家族旅行の計画を立てる", "title": "宿の候補を3件比較", "urgency": 0, "importance": 2, "estimate_min": 60 }
+  ],
+  "onboarding": {
+    "steps": [
+      { "title": "価値観", "body": "今の自分にとって大切な価値観を3つ選びましょう" },
+      { "title": "指針", "body": "今週の指針（3テーマ）を定め、軸を作りましょう" },
+      { "title": "ロール", "body": "役割ごとに最優先（ロール最優先）を設定します" },
+      { "title": "日次", "body": "今日の予定に落とし込み、時間ブロックで守りましょう" }
+    ]
+  }
+}
+

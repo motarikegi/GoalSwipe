@@ -14,6 +14,9 @@ import com.motarikegi.goalswipe.data.dao.RoleDao
 import com.motarikegi.goalswipe.data.dao.TaskDao
 import com.motarikegi.goalswipe.data.dao.ValueDao
 import com.motarikegi.goalswipe.data.dao.WeeklyGoalDao
+import com.motarikegi.goalswipe.data.dao.MissionDao
+import com.motarikegi.goalswipe.data.dao.MonthlyMilestoneDao
+import com.motarikegi.goalswipe.data.dao.MonthlyPlanDao
 import com.motarikegi.goalswipe.data.dao.TaskValueXrefDao
 import com.motarikegi.goalswipe.data.dao.ReviewSummaryDao
 import com.motarikegi.goalswipe.data.dao.WeeklyGuidelineDao
@@ -30,6 +33,8 @@ import com.motarikegi.goalswipe.data.entity.TaskValueXrefEntity
 import com.motarikegi.goalswipe.data.entity.ReviewSummaryEntity
 import com.motarikegi.goalswipe.data.entity.MonthlyPlanEntity
 import com.motarikegi.goalswipe.data.entity.MonthlyPlanTaskXref
+import com.motarikegi.goalswipe.data.entity.MissionEntity
+import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyPlanEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyPlanTaskXref
 import com.motarikegi.goalswipe.data.entity.WeeklyGuidelineEntity
@@ -50,13 +55,15 @@ import com.motarikegi.goalswipe.data.entity.CompassItemEntity
             ReviewSummaryEntity::class,
             MonthlyPlanEntity::class,
             MonthlyPlanTaskXref::class,
+            MissionEntity::class,
+            MonthlyMilestoneEntity::class,
             WeeklyPlanEntity::class,
             WeeklyPlanTaskXref::class,
             WeeklyGuidelineEntity::class,
             WeeklyThemeEntity::class,
             CompassItemEntity::class,
         ],
-        version = 9,
+        version = 10,
         exportSchema = true,
     )
 abstract class AppDatabase : RoomDatabase() {
@@ -69,6 +76,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun eventLogDao(): EventLogDao
     abstract fun valueDao(): ValueDao
     abstract fun weeklyGoalDao(): WeeklyGoalDao
+    abstract fun missionDao(): MissionDao
+    abstract fun monthlyMilestoneDao(): MonthlyMilestoneDao
+    abstract fun monthlyPlanDao(): MonthlyPlanDao
     abstract fun taskValueXrefDao(): TaskValueXrefDao
     abstract fun reviewSummaryDao(): ReviewSummaryDao
     abstract fun weeklyGuidelineDao(): WeeklyGuidelineDao
@@ -93,6 +103,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
+            MIGRATION_9_10,
         ).build().also { INSTANCE = it }
             }
     }
@@ -381,6 +392,53 @@ abstract class AppDatabase : RoomDatabase() {
             db.execSQL("DROP INDEX IF EXISTS index_weekly_compass_items_week_start")
             db.execSQL("DROP INDEX IF EXISTS index_weekly_compass_items_role_id")
             db.execSQL("DROP TABLE IF EXISTS weekly_compass_items")
+        }
+    }
+
+    private object MIGRATION_9_10 : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Missions table
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS missions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    value_id INTEGER NOT NULL,
+                    title TEXT NOT NULL,
+                    statement TEXT,
+                    created_at INTEGER NOT NULL,
+                    FOREIGN KEY(value_id) REFERENCES core_values(id) ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_missions_value_id ON missions(value_id)")
+
+            // Add mission_id and SMART fields to goals
+            db.execSQL("ALTER TABLE goals ADD COLUMN mission_id INTEGER")
+            db.execSQL("ALTER TABLE goals ADD COLUMN smart_specific TEXT")
+            db.execSQL("ALTER TABLE goals ADD COLUMN smart_measurable TEXT")
+            db.execSQL("ALTER TABLE goals ADD COLUMN smart_achievable TEXT")
+            db.execSQL("ALTER TABLE goals ADD COLUMN smart_relevant TEXT")
+            db.execSQL("ALTER TABLE goals ADD COLUMN smart_timebound TEXT")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_goals_mission_id ON goals(mission_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_goals_target_date ON goals(target_date)")
+
+            // Monthly milestones
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS monthly_milestones (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    monthly_plan_id INTEGER NOT NULL,
+                    goal_id INTEGER,
+                    title TEXT NOT NULL,
+                    due_date INTEGER,
+                    FOREIGN KEY(monthly_plan_id) REFERENCES monthly_plans(id) ON DELETE CASCADE,
+                    FOREIGN KEY(goal_id) REFERENCES goals(id) ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_monthly_plan_id ON monthly_milestones(monthly_plan_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_goal_id ON monthly_milestones(goal_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_due_date ON monthly_milestones(due_date)")
         }
     }
 }

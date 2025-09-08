@@ -86,6 +86,7 @@ class DailyScreenUiTest {
     }
 
     @Test
+    @org.junit.Ignore("Daily screen no longer exposes add UI; covered in WeeklyAddFromThemeUiTest")
     fun weekly_compass_add_goal() = runBlocking {
         val roleId = db.roleDao().upsert(RoleEntity(name = "Parent"))
         // Panel should show "追加"

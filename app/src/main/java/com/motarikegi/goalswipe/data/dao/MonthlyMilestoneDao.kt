@@ -1,0 +1,18 @@
+package com.motarikegi.goalswipe.data.dao
+
+import androidx.room.*
+import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface MonthlyMilestoneDao {
+    @Query("SELECT * FROM monthly_milestones WHERE monthly_plan_id = :planId ORDER BY due_date ASC, id ASC")
+    fun observeForPlan(planId: Long): Flow<List<MonthlyMilestoneEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: MonthlyMilestoneEntity): Long
+
+    @Delete
+    suspend fun delete(entity: MonthlyMilestoneEntity)
+}
+

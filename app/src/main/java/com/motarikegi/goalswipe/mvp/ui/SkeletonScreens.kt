@@ -1,0 +1,56 @@
+package com.motarikegi.goalswipe.mvp.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun OnboardingScreen(onDone: () -> Unit) {
+    CenterColumn(title = "オンボーディング", subtitle = "価値観→ミッション→役割の初期設定") {
+        Button(onClick = onDone) { Text("開始") }
+    }
+}
+
+@Composable
+fun DailySkeletonScreen(onGoWeekly: () -> Unit) {
+    CenterColumn(title = "日次", subtitle = "タスク/ABC/象限ダッシュ") {
+        Button(onClick = onGoWeekly) { Text("週画面へ") }
+    }
+}
+
+@Composable
+fun WeeklySkeletonScreen(onGoMonthly: () -> Unit) {
+    CenterColumn(title = "週次", subtitle = "今週の指針・ロール最優先") {
+        Button(onClick = onGoMonthly) { Text("月画面へ") }
+    }
+}
+
+@Composable
+fun MonthlySkeletonScreen(onGoDaily: () -> Unit) {
+    CenterColumn(title = "月間", subtitle = "カレンダー + Master List + マイルストーン") {
+        Button(onClick = onGoDaily) { Text("日画面へ") }
+    }
+}
+
+@Composable
+fun ValuesSkeletonScreen() {
+    CenterColumn(title = "価値観", subtitle = "Value/Mission/Role 編集") {}
+}
+
+@Composable
+private fun CenterColumn(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text(title, style = MaterialTheme.typography.titleLarge, color = Color.Black)
+        Spacer(Modifier.height(8.dp))
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Color.DarkGray)
+        Spacer(Modifier.height(16.dp))
+        content()
+    }
+}
+

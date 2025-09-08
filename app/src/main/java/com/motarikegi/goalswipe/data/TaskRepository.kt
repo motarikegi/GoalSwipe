@@ -13,6 +13,9 @@ import com.motarikegi.goalswipe.data.dao.TaskValueXrefDao
 import com.motarikegi.goalswipe.data.dao.ReviewSummaryDao
 import com.motarikegi.goalswipe.data.dao.WeeklyGuidelineDao
 import com.motarikegi.goalswipe.data.dao.CompassDao
+import com.motarikegi.goalswipe.data.dao.MissionDao
+import com.motarikegi.goalswipe.data.dao.MonthlyMilestoneDao
+import com.motarikegi.goalswipe.data.dao.MonthlyPlanDao
 import com.motarikegi.goalswipe.data.entity.DailySummaryEntity
 import com.motarikegi.goalswipe.data.entity.GoalEntity
 import com.motarikegi.goalswipe.data.entity.JournalEntryEntity
@@ -24,6 +27,9 @@ import com.motarikegi.goalswipe.data.entity.ReviewSummaryEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGuidelineEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity
 import com.motarikegi.goalswipe.data.entity.CompassItemEntity
+import com.motarikegi.goalswipe.data.entity.MissionEntity
+import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
+import com.motarikegi.goalswipe.data.entity.MonthlyPlanEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
@@ -43,6 +49,9 @@ class TaskRepository(private val db: AppDatabase) {
     private val reviewDao: ReviewSummaryDao = db.reviewSummaryDao()
     private val guidelineDao: WeeklyGuidelineDao = db.weeklyGuidelineDao()
     private val compassDao: CompassDao = db.compassDao()
+    private val missionDao: MissionDao = db.missionDao()
+    private val milestoneDao: MonthlyMilestoneDao = db.monthlyMilestoneDao()
+    private val monthlyPlanDao: MonthlyPlanDao = db.monthlyPlanDao()
 
     // Goals
     fun observeGoals(): Flow<List<GoalEntity>> = goalDao.observeAll()
@@ -222,6 +231,13 @@ class TaskRepository(private val db: AppDatabase) {
     suspend fun upsertValue(name: String, color: Int? = null, order: Int = 0): Long =
         valueDao.upsert(ValueEntity(name = name, color = color, order = order))
 
+    // Missions
+    fun observeMissions(): Flow<List<MissionEntity>> = missionDao.observeAll()
+    fun observeMissionsForValue(valueId: Long): Flow<List<MissionEntity>> = missionDao.observeForValue(valueId)
+    suspend fun upsertMission(valueId: Long, title: String, statement: String?): Long =
+        missionDao.upsert(MissionEntity(valueId = valueId, title = title, statement = statement))
+    suspend fun deleteMission(entity: MissionEntity) = missionDao.delete(entity)
+
     // Weekly goals
     fun observeWeeklyGoals(weekStart: Long): Flow<List<WeeklyGoalEntity>> = weeklyGoalDao.observeByWeek(weekStart)
     suspend fun upsertWeeklyGoal(
@@ -266,6 +282,9 @@ class TaskRepository(private val db: AppDatabase) {
     suspend fun upsertWeeklyTheme(guidelineId: Long, title: String, priority: Int = 1, tagsCsv: String? = null, notes: String? = null) =
         guidelineDao.upsertTheme(WeeklyThemeEntity(guidelineId = guidelineId, title = title, priority = priority, tagsCsv = tagsCsv, notes = notes))
 
+    suspend fun updateWeeklyTheme(theme: WeeklyThemeEntity) = guidelineDao.upsertTheme(theme)
+    suspend fun deleteWeeklyTheme(theme: WeeklyThemeEntity) = guidelineDao.deleteTheme(theme)
+
     // Compass
     fun observeCompass(weekStart: Long): Flow<List<CompassItemEntity>> = compassDao.observeByWeek(weekStart)
     suspend fun upsertCompassItem(weekStart: Long, roleId: Long, goal: String, themeTag: String?, priority: Int) =
@@ -296,5 +315,38 @@ class TaskRepository(private val db: AppDatabase) {
         val m = cal.get(Calendar.MONTH) + 1
         val d = cal.get(Calendar.DAY_OF_MONTH)
         return y * 10000 + m * 100 + d
+    }
+
+    // Monthly master list (MVP): 当月に期日のあるタスク、または未期限かつ重要(importance>=2)
+    fun observeMonthlyMaster(monthStart: Long): Flow<List<TaskEntity>> {
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = monthStart; add(java.util.Calendar.MONTH, 1) }
+        val monthEnd = cal.timeInMillis
+        return taskDao.observePending().map { list ->
+            list.filter { t ->
+                val due = t.dueDate
+                (due != null && due >= monthStart && due < monthEnd) || (due == null && t.importance >= 2)
+            }.sortedWith(compareBy<TaskEntity> { it.dueDate == null }.thenBy { it.dueDate ?: Long.MAX_VALUE })
+        }
+    }
+
+    // Monthly milestones
+    fun observeMilestones(planId: Long): Flow<List<MonthlyMilestoneEntity>> = milestoneDao.observeForPlan(planId)
+    suspend fun upsertMilestone(planId: Long, title: String, dueDate: Long?, goalId: Long?): Long =
+        milestoneDao.upsert(MonthlyMilestoneEntity(monthlyPlanId = planId, goalId = goalId, title = title, dueDate = dueDate))
+    suspend fun deleteMilestone(entity: MonthlyMilestoneEntity) = milestoneDao.delete(entity)
+
+    suspend fun ensureMonthlyPlan(monthStart: Long): Long {
+        val existing = monthlyPlanDao.getByMonth(monthStart)
+        return existing?.id ?: monthlyPlanDao.upsert(MonthlyPlanEntity(monthStart = monthStart, focusText = null, notes = null))
+    }
+
+    // Breadcrumb helper (Task -> Goal -> Mission -> Value)
+    data class Breadcrumb(val goalTitle: String?, val missionTitle: String?, val valueName: String?)
+    suspend fun breadcrumbForTask(task: TaskEntity): Breadcrumb {
+        val goal = task.goalId?.let { goalDao.getById(it) }
+        val mission = goal?.missionId?.let { missionDao.getById(it) }
+        val value = mission?.valueId?.let { valueDao.observeAll() } // not available sync
+        // Best-effort: value name omitted in this sync path; UI can join via cached lists
+        return Breadcrumb(goal?.title, mission?.title, null)
     }
 }

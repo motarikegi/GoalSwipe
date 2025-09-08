@@ -1,12 +1,19 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 週間統合で追加したキーの日本語訳 -->
-    <string name="weekly_themes">週間テーマ</string>
-    <string name="weekly_compass_header">週間コンパス</string>
-    <string name="add_to_compass">コンパスに追加</string>
-    <string name="empty_themes_hint">まだテーマがありません。まずはテーマを作成してください。</string>
-    <string name="empty_compass_hint">コンパスが空です。テーマから追加してください。</string>
-    <string name="allocate">配分</string>
-    <string name="compare">差分確認</string>
-    <string name="confirm_add">追加</string>
+    <string name="app_name">GoalSwipe</string>
+
+    <!-- オンボーディング -->
+    <string name="onb_title">オンボーディング</string>
+    <string name="onb_step_values">価値観</string>
+    <string name="onb_step_roles">役割</string>
+    <string name="onb_step_weekly">今週の指針</string>
+    <string name="onb_step_daily">日次タスク</string>
+    <string name="onb_next">次へ</string>
+    <string name="onb_prev">戻る</string>
+    <string name="onb_reset">リセット</string>
+    <string name="help">ヘルプ</string>
+
+    <!-- アクセシビリティ -->
+    <string name="a11y_role_color">役割色</string>
+    <string name="a11y_card">カード</string>
 </resources>
+
