@@ -35,10 +35,10 @@ fun AccessibleCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(14.dp).background(roleColor).semantics { })
                 Spacer(Modifier.width(8.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(title, style = MaterialTheme.typography.titleMedium)
             }
             Spacer(Modifier.height(6.dp))
-            Text(body, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+            Text(body, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -72,3 +72,4 @@ private fun PreviewA11y() {
         }
     }
 }
+

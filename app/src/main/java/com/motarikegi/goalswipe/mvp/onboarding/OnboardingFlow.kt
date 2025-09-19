@@ -48,7 +48,7 @@ fun OnboardingFlow(
 
 @Composable private fun StepHeader(step: Int) {
     val titles = listOf("価値観", "役割", "今週の指針", "日次タスク")
-    Text("オンボーディング", style = MaterialTheme.typography.titleLarge, color = Color.Black)
+    Text("オンボーディング", style = MaterialTheme.typography.titleLarge)
     Spacer(Modifier.height(6.dp))
     AssistChip(onClick = {}, label = { Text("${step+1}/4 ${titles[step.coerceIn(0,3)]}") })
 }
@@ -102,7 +102,7 @@ fun OnboardingFlow(
         Column(Modifier.padding(12.dp)) {
             Text("今週の指針", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            Text("深い作業を1日2時間 / 家族時間の質向上 / 毎日30分の運動", color = Color.DarkGray)
+            Text("深い作業を1日2時間 / 家族時間の質向上 / 毎日30分の運動", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             ContextHelpChip("指針の作り方", onHelp)
         }
@@ -114,7 +114,7 @@ fun OnboardingFlow(
         Column(Modifier.padding(12.dp)) {
             Text("日次タスク", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            Text("今日の予定に落とし込み、時間ブロックで守る", color = Color.DarkGray)
+            Text("今日の予定に落とし込み、時間ブロックで守る", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             ContextHelpChip("時間ブロックのコツ", onHelp)
         }
@@ -123,3 +123,4 @@ fun OnboardingFlow(
 
 @Preview(showBackground = true)
 @Composable private fun PreviewOnboardingFlow() { OnboardingFlow() }
+

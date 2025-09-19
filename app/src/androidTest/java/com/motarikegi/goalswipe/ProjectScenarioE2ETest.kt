@@ -74,10 +74,13 @@ class ProjectScenarioE2ETest {
 
         // 4) Weekly planning: ensure guideline, allocate compass, summarize to themes
         val week = weekStart()
-        repo.allocateFromGuideline(week)
         val gid = repo.ensureWeeklyGuideline(week)
+        listOf("PM", "Engineering", "Design", "Marketing").forEachIndexed { idx, label ->
+            repo.upsertWeeklyTheme(gid, title = "$label Focus", priority = idx + 1, tagsCsv = label)
+        }
+        val allocation = repo.allocateFromGuideline(week)
+        assertTrue(allocation.inserted >= 4)
         // Manually create a summary theme instead of summarizeFromCompass
-        repo.upsertWeeklyTheme(gid, title = "Weekly Focus", priority = 1)
         val themes = repo.observeWeeklyThemes(gid).first()
         assertTrue(themes.isNotEmpty())
 

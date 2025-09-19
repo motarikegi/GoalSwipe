@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.motarikegi.goalswipe.ui
+import com.motarikegi.goalswipe.R
 
 import android.util.Log
 import androidx.compose.foundation.clickable
@@ -9,14 +10,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
+import com.motarikegi.goalswipe.data.entity.TaskEntity
+import com.motarikegi.goalswipe.data.entity.GoalEntity
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -32,29 +37,34 @@ fun TaskListScreen(
 
     var showAddGoal by remember { mutableStateOf(false) }
     var showAddTask by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
+    var deletingTask by remember { mutableStateOf<TaskEntity?>(null) }
+    val goalOptions = remember(goals) { goals.map { it.id to it.title } }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("GoalSwipe", color = Color.Black) },
+                title = { Text("GoalSwipe") },
                 actions = {
-                    Text("XP $totalXp", style = MaterialTheme.typography.labelLarge, color = Color.Black)
-                    TextButton(onClick = { showAddGoal = true }) { Text("Add Goal", color = Color.Black) }
+                    Text("XP $totalXp", style = MaterialTheme.typography.labelLarge)
+                    TextButton(onClick = { showAddGoal = true }) { Text("Add Goal") }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { showAddTask = true }) { Text("Add Task", color = Color.Black) }
+            ExtendedFloatingActionButton(onClick = { showAddTask = true }) { Text("Add Task") }
         },
-        containerColor = Color.White
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        Surface(color = Color.White) {
+        Surface(color = MaterialTheme.colorScheme.background) {
             Content(
                 padding = innerPadding,
                 modifier = modifier,
                 state = TaskListState(tasks = tasks, goals = goals),
-                onCompleteClick = { id -> viewModel.completeTask(id) }
+                onCompleteClick = { id -> viewModel.completeTask(id) },
+                onEditClick = { editingTask = it },
+                onDeleteClick = { deletingTask = it }
             )
         }
     }
@@ -78,7 +88,7 @@ fun TaskListScreen(
 
     if (showAddTask) {
         AddTaskDialog(
-            goals = goals.map { it.id to it.title },
+            goals = goalOptions,
             onDismiss = { showAddTask = false },
             onConfirm = { goalId, title, note, xp, dueDateText ->
                 if (title.isNotBlank() && goalId != null) {
@@ -95,11 +105,51 @@ fun TaskListScreen(
             }
         )
     }
+    if (editingTask != null) {
+        val taskToEdit = editingTask!!
+        EditTaskDialog(
+            goals = goalOptions,
+            task = taskToEdit,
+            onDismiss = { editingTask = null },
+            onConfirm = { goalId, title, note, xp, dueDateText ->
+                if (title.isNotBlank() && goalId != null) {
+                    viewModel.updateTask(
+                        taskToEdit.copy(
+                            goalId = goalId,
+                            title = title,
+                            note = note.ifBlank { null },
+                            xp = xp,
+                            dueDate = parseDateToMillis(dueDateText)
+                        )
+                    )
+                }
+                editingTask = null
+            }
+        )
+    }
+
+    if (deletingTask != null) {
+        val taskToDelete = deletingTask!!
+        AlertDialog(
+            onDismissRequest = { deletingTask = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteTask(taskToDelete)
+                    deletingTask = null
+                }) { Text(stringResource(id = R.string.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingTask = null }) { Text(stringResource(id = R.string.common_cancel)) }
+            },
+            title = { Text(stringResource(id = R.string.task_delete_confirm_title)) },
+            text = { Text(stringResource(id = R.string.task_delete_confirm_message, taskToDelete.title)) },
+        )
+    }
 }
 
 private data class TaskListState(
-    val tasks: List<com.motarikegi.goalswipe.data.entity.TaskEntity>,
-    val goals: List<com.motarikegi.goalswipe.data.entity.GoalEntity>,
+    val tasks: List<TaskEntity>,
+    val goals: List<GoalEntity>,
 )
 
 @Composable
@@ -108,31 +158,64 @@ private fun Content(
     modifier: Modifier,
     state: TaskListState,
     onCompleteClick: (Long) -> Unit,
+    onEditClick: (TaskEntity) -> Unit,
+    onDeleteClick: (TaskEntity) -> Unit,
 ) {
     if (state.tasks.isEmpty()) {
         Box(
             modifier = modifier.fillMaxSize().padding(padding),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = "まだタスクがありません", color = Color.Black)
+            Text(text = "まだタスクがありません")
         }
     } else if (state.goals.isEmpty()) {
         LazyColumn(modifier = modifier.fillMaxSize().padding(padding)) {
             items(state.tasks, key = { it.id }) { task ->
                 val due = formatDate(task.dueDate)
+                var menuExpanded by remember { mutableStateOf(false) }
                 ListItem(
-                    headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Black) },
+                    headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = {
                         val secondary = buildString {
                             if (!task.note.isNullOrBlank()) append(task.note)
                             if (due != null) {
-                                if (isNotEmpty()) append("  ·  ")
-                                append("期限: $due")
+                                if (isNotEmpty()) append("  ・  ")
+                                append("期限: ")
                             }
                         }
-                        if (secondary.isNotBlank()) Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.DarkGray)
+                        if (secondary.isNotBlank()) {
+                            Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     },
-                    trailingContent = { Checkbox(checked = false, onCheckedChange = { onCompleteClick(task.id) }) }
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = false, onCheckedChange = {
+                                onCompleteClick(task.id)
+                            })
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Filled.MoreVert,
+                                    contentDescription = stringResource(id = R.string.task_more_actions)
+                                )
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(id = R.string.action_edit)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onEditClick(task)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(id = R.string.action_delete)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onDeleteClick(task)
+                                    }
+                                )
+                            }
+                        }
+                    }
                 )
             }
         }
@@ -142,31 +225,62 @@ private fun Content(
             state.goals.forEach { goal ->
                 val itemsForGoal = grouped[goal.id].orEmpty()
                 if (itemsForGoal.isNotEmpty()) {
-                    item(key = "header-${goal.id}") {
+                    item(key = "header-") {
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
-                            Text(text = goal.title, style = MaterialTheme.typography.titleMedium, color = Color.Black)
+                            Text(text = goal.title, style = MaterialTheme.typography.titleMedium)
                             val dateText = formatDate(goal.targetDate)
                             if (dateText != null) {
-                                Text(text = "目標日付: $dateText", style = MaterialTheme.typography.labelMedium, color = Color.DarkGray)
+                                Text(text = "目標日付: ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         HorizontalDivider()
                     }
                     items(itemsForGoal, key = { it.id }) { task ->
                         val due = formatDate(task.dueDate)
+                        var menuExpanded by remember { mutableStateOf(false) }
                         ListItem(
-                            headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Black) },
+                            headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
                                 val secondary = buildString {
                                     if (!task.note.isNullOrBlank()) append(task.note)
                                     if (due != null) {
-                                        if (isNotEmpty()) append("  ·  ")
-                                        append("期限: $due")
+                                        if (isNotEmpty()) append("  ・  ")
+                                        append("期限: ")
                                     }
                                 }
-                                if (secondary.isNotBlank()) Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.DarkGray)
+                                if (secondary.isNotBlank()) {
+                                    Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             },
-                            trailingContent = { Checkbox(checked = false, onCheckedChange = { onCompleteClick(task.id) }) }
+                            trailingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = false, onCheckedChange = {
+                                        onCompleteClick(task.id)
+                                    })
+                                    IconButton(onClick = { menuExpanded = true }) {
+                                        Icon(
+                                            imageVector = Icons.Filled.MoreVert,
+                                            contentDescription = stringResource(id = R.string.task_more_actions)
+                                        )
+                                    }
+                                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(id = R.string.action_edit)) },
+                                            onClick = {
+                                                menuExpanded = false
+                                                onEditClick(task)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(id = R.string.action_delete)) },
+                                            onClick = {
+                                                menuExpanded = false
+                                                onDeleteClick(task)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         )
                     }
                 }
@@ -174,7 +288,6 @@ private fun Content(
         }
     }
 }
-
 @Composable
 private fun AddGoalDialog(
     onDismiss: () -> Unit,
@@ -238,17 +351,72 @@ private fun AddTaskDialog(
     onDismiss: () -> Unit,
     onConfirm: (Long?, String, String, Int, String) -> Unit,
 ) {
-    var selectedGoalIndex by remember { mutableStateOf(0) }
-    var title by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var xpText by remember { mutableStateOf("10") }
-    var dateText by remember { mutableStateOf("") }
-    var dateMillis by remember { mutableStateOf<Long?>(null) }
+    TaskEditorDialog(
+        goals = goals,
+        initialGoalId = null,
+        initialTitle = "",
+        initialNote = "",
+        initialXp = 10,
+        initialDueDateMillis = null,
+        dialogTitle = stringResource(id = R.string.task_dialog_add_title),
+        confirmLabel = stringResource(id = R.string.task_dialog_add_confirm),
+        onDismiss = onDismiss,
+        onConfirm = onConfirm,
+    )
+}
+
+@Composable
+private fun EditTaskDialog(
+    goals: List<Pair<Long, String>>,
+    task: TaskEntity,
+    onDismiss: () -> Unit,
+    onConfirm: (Long?, String, String, Int, String) -> Unit,
+) {
+    TaskEditorDialog(
+        goals = goals,
+        initialGoalId = task.goalId,
+        initialTitle = task.title,
+        initialNote = task.note.orEmpty(),
+        initialXp = task.xp,
+        initialDueDateMillis = task.dueDate,
+        dialogTitle = stringResource(id = R.string.task_dialog_edit_title),
+        confirmLabel = stringResource(id = R.string.task_dialog_edit_confirm),
+        onDismiss = onDismiss,
+        onConfirm = onConfirm,
+    )
+}
+
+@Composable
+private fun TaskEditorDialog(
+    goals: List<Pair<Long, String>>,
+    initialGoalId: Long?,
+    initialTitle: String,
+    initialNote: String,
+    initialXp: Int,
+    initialDueDateMillis: Long?,
+    dialogTitle: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Long?, String, String, Int, String) -> Unit,
+) {
+    val defaultIndex = remember(goals, initialGoalId) {
+        if (goals.isEmpty()) 0 else {
+            initialGoalId?.let { id ->
+                goals.indexOfFirst { it.first == id }.takeIf { it >= 0 } ?: 0
+            } ?: 0
+        }
+    }
+    var selectedGoalIndex by remember(goals, initialGoalId) { mutableStateOf(defaultIndex) }
+    var title by remember(initialTitle) { mutableStateOf(initialTitle) }
+    var note by remember(initialNote) { mutableStateOf(initialNote) }
+    var xpText by remember(initialXp) { mutableStateOf(initialXp.toString()) }
+    var dateText by remember(initialDueDateMillis) { mutableStateOf(initialDueDateMillis?.let { formatDate(it) ?: "" } ?: "") }
+    var dateMillis by remember(initialDueDateMillis) { mutableStateOf(initialDueDateMillis) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("タスクを追加") },
+        title = { Text(dialogTitle) },
         text = {
             if (goals.isEmpty()) {
                 Text("まずゴールを作成してください")
@@ -257,7 +425,10 @@ private fun AddTaskDialog(
                     Text("ゴールを選択")
                     goals.forEachIndexed { index, pair ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { selectedGoalIndex = index }.padding(vertical = 4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedGoalIndex = index }
+                                .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(selected = selectedGoalIndex == index, onClick = { selectedGoalIndex = index })
@@ -287,14 +458,19 @@ private fun AddTaskDialog(
         },
         confirmButton = {
             val enabled = goals.isNotEmpty() && title.isNotBlank()
-            TextButton(onClick = {
-                val goalId = goals.getOrNull(selectedGoalIndex)?.first
-                val xp = xpText.toIntOrNull() ?: 0
-                onConfirm(goalId, title.trim(), note.trim(), xp, dateText.trim())
-            }, enabled = enabled) { Text("追加") }
+            TextButton(
+                onClick = {
+                    val goalId = goals.getOrNull(selectedGoalIndex)?.first
+                    val xp = xpText.toIntOrNull() ?: 0
+                    onConfirm(goalId, title.trim(), note.trim(), xp, dateText.trim())
+                },
+                enabled = enabled
+            ) {
+                Text(confirmLabel)
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("キャンセル") }
+            TextButton(onClick = onDismiss) { Text(stringResource(id = R.string.common_cancel)) }
         }
     )
 
@@ -317,7 +493,6 @@ private fun AddTaskDialog(
         }
     }
 }
-
 // Date utilities: parse and format YYYY-MM-DD in local time
 private fun parseDateToMillis(text: String?): Long? {
     val t = text?.trim().orEmpty()
@@ -341,3 +516,19 @@ private fun formatDate(millis: Long?): String? {
         null
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -33,6 +33,7 @@ import com.motarikegi.goalswipe.data.entity.MonthlyPlanEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
+import java.util.Locale
 import java.time.Instant
 import com.motarikegi.goalswipe.domain.PriorityClassifier
 
@@ -130,6 +131,14 @@ class TaskRepository(private val db: AppDatabase) {
         3 -> taskDao.observeQ3List()
         else -> taskDao.observeQ4List()
     }
+
+    data class GuidelineAllocationResult(
+        val inserted: Int,
+        val updated: Int,
+        val alreadyAligned: Int,
+        val totalThemes: Int,
+        val rolesConsidered: Int,
+    )
 
     fun observeTodaySummary(): Flow<DailySummaryEntity?> = dailyDao.observeByDate(todayInt())
 
@@ -290,18 +299,162 @@ class TaskRepository(private val db: AppDatabase) {
     suspend fun upsertCompassItem(weekStart: Long, roleId: Long, goal: String, themeTag: String?, priority: Int) =
         compassDao.upsert(CompassItemEntity(weekStart = weekStart, roleId = roleId, goal = goal, themeTag = themeTag, priority = priority))
 
-    // Allocation: Guideline -> Compass (simple heuristic MVP)
-    suspend fun allocateFromGuideline(weekStart: Long) {
-        ensureWeeklyGuideline(weekStart)
-        val active = roleDao.getActiveOnce()
-        var index = 0
-        active.forEach { role ->
-            val title = "今週の重点: ${role.name}"
-            upsertCompassItem(weekStart, role.id, title, themeTag = null, priority = 1 + (index % 3))
-            index++
+    // Allocation: Guideline -> Compass (theme-driven heuristic)
+    suspend fun allocateFromGuideline(weekStart: Long): GuidelineAllocationResult = db.withTransaction {
+        val guidelineId = ensureWeeklyGuideline(weekStart)
+        val themes = guidelineDao.listThemes(guidelineId)
+        val roles = roleDao.getActiveOnce()
+        if (themes.isEmpty() || roles.isEmpty()) {
+            return@withTransaction GuidelineAllocationResult(
+                inserted = 0,
+                updated = 0,
+                alreadyAligned = 0,
+                totalThemes = themes.size,
+                rolesConsidered = roles.size,
+            )
         }
+
+        val rolesOrdered = roles.sortedWith(compareBy<RoleEntity> { it.order }.thenBy { it.id })
+        val existing = compassDao.listByWeek(weekStart)
+        val existingLoad = existing.groupBy { it.roleId }.mapValues { it.value.size }
+        val incrementalLoad = mutableMapOf<Long, Int>()
+        val existingByRole = existing.groupBy { it.roleId }.mapValues { entry ->
+            entry.value.sortedWith(compareBy<CompassItemEntity> { it.priority }.thenBy { it.id }).toMutableList()
+        }.toMutableMap()
+
+        var inserted = 0
+        var updated = 0
+        var aligned = 0
+        val now = System.currentTimeMillis()
+        val sortedThemes = themes.sortedWith(compareBy<WeeklyThemeEntity> { it.priority }.thenBy { it.id })
+
+        for (theme in sortedThemes) {
+            val role = selectRoleForTheme(theme, rolesOrdered, existingLoad, incrementalLoad)
+            val desiredGoal = buildCompassGoal(theme, role)
+            val desiredPriority = theme.priority.coerceAtLeast(1)
+            val desiredTag = chooseThemeTag(theme, role)
+
+            val reuseList = existingByRole[role.id]
+            val candidate = reuseList?.let { pickExistingCandidate(desiredGoal, desiredTag, role, it) }
+            if (candidate != null) {
+                val needsUpdate = candidate.goal != desiredGoal ||
+                    candidate.priority != desiredPriority ||
+                    candidate.themeTag != desiredTag
+                if (needsUpdate) {
+                    val updatedEntity = candidate.copy(
+                        goal = desiredGoal,
+                        priority = desiredPriority,
+                        themeTag = desiredTag,
+                        updatedAt = now,
+                    )
+                    compassDao.upsert(updatedEntity)
+                    updated++
+                } else {
+                    aligned++
+                }
+            } else {
+                val entity = CompassItemEntity(
+                    weekStart = weekStart,
+                    roleId = role.id,
+                    goal = desiredGoal,
+                    themeTag = desiredTag,
+                    priority = desiredPriority,
+                    status = "open",
+                    valueId = null,
+                    updatedAt = now,
+                )
+                compassDao.upsert(entity)
+                inserted++
+            }
+
+            incrementalLoad[role.id] = incrementalLoad.getOrDefault(role.id, 0) + 1
+        }
+
+        GuidelineAllocationResult(
+            inserted = inserted,
+            updated = updated,
+            alreadyAligned = aligned,
+            totalThemes = themes.size,
+            rolesConsidered = roles.size,
+        )
     }
 
+    private fun pickExistingCandidate(
+        desiredGoal: String,
+        desiredTag: String?,
+        role: RoleEntity,
+        candidates: MutableList<CompassItemEntity>,
+    ): CompassItemEntity? {
+        if (candidates.isEmpty()) return null
+        val goalKey = normalizeGoalKey(desiredGoal)
+        val matchIndex = candidates.indexOfFirst {
+            normalizeGoalKey(it.goal) == goalKey || (!desiredTag.isNullOrBlank() && it.themeTag == desiredTag)
+        }
+        val placeholderIndex = candidates.indexOfFirst {
+            it.goal.contains("配分") || it.goal.contains(role.name, ignoreCase = true)
+        }
+        val index = when {
+            matchIndex >= 0 -> matchIndex
+            placeholderIndex >= 0 -> placeholderIndex
+            else -> 0
+        }
+        return candidates.removeAt(index)
+    }
+
+    private fun selectRoleForTheme(
+        theme: WeeklyThemeEntity,
+        roles: List<RoleEntity>,
+        existingLoad: Map<Long, Int>,
+        incrementalLoad: Map<Long, Int>,
+    ): RoleEntity {
+        val tags = (parseThemeTags(theme.tagsCsv) + parseThemeTags(theme.notes)).distinct()
+        var best = roles.first()
+        var bestScore = Int.MIN_VALUE
+        var bestLoad = existingLoad.getOrDefault(best.id, 0) + incrementalLoad.getOrDefault(best.id, 0)
+        for (role in roles) {
+            val load = existingLoad.getOrDefault(role.id, 0) + incrementalLoad.getOrDefault(role.id, 0)
+            var score = 100 - load * 15 - role.order * 2
+            if (tags.isEmpty()) score += 5
+            if (tags.any { role.name.contains(it, ignoreCase = true) }) score += 60
+            if (tags.any { role.category.contains(it, ignoreCase = true) }) score += 25
+            val icon = role.icon
+            if (!icon.isNullOrBlank() && tags.any { icon.contains(it, ignoreCase = true) }) score += 10
+            if (theme.title.contains(role.name, ignoreCase = true)) score += 35
+            if (!theme.notes.isNullOrBlank() && theme.notes.contains(role.name, ignoreCase = true)) score += 15
+            if (theme.priority <= 1) score += 3
+            if (score > bestScore ||
+                (score == bestScore && load < bestLoad) ||
+                (score == bestScore && load == bestLoad && role.order < best.order) ||
+                (score == bestScore && load == bestLoad && role.order == best.order && role.id < best.id)
+            ) {
+                best = role
+                bestScore = score
+                bestLoad = load
+            }
+        }
+        return best
+    }
+
+    private fun parseThemeTags(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split(',', '/', '|', '・', '、', '　')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { it.lowercase(Locale.ROOT) }
+    }
+
+    private fun buildCompassGoal(theme: WeeklyThemeEntity, role: RoleEntity): String {
+        val base = theme.title.trim()
+        return if (base.contains(role.name, ignoreCase = true)) base else "${role.name}: $base"
+    }
+
+    private fun chooseThemeTag(theme: WeeklyThemeEntity, role: RoleEntity): String? {
+        val explicit = theme.tagsCsv?.trim()
+        if (!explicit.isNullOrEmpty()) return explicit
+        return role.name
+    }
+
+    private fun normalizeGoalKey(text: String): String = text.trim().lowercase(Locale.ROOT)
     // Summarize: Compass -> Guideline (simple clustering MVP)
     suspend fun summarizeFromCompass(weekStart: Long) {
         val guidelineId = ensureWeeklyGuideline(weekStart)

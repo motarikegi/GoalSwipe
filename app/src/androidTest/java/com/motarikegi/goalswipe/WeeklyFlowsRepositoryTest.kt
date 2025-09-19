@@ -39,14 +39,21 @@ class WeeklyFlowsRepositoryTest {
         val r1 = db.roleDao().upsert(RoleEntity(name = "Role1"))
         val r2 = db.roleDao().upsert(RoleEntity(name = "Role2"))
         val week = 1_700_000_000_000L
-        repo.allocateFromGuideline(week)
+        val guidelineId = repo.ensureWeeklyGuideline(week)
+        repo.upsertWeeklyTheme(guidelineId, title = "Role1 Sprint", priority = 1, tagsCsv = "Role1")
+        repo.upsertWeeklyTheme(guidelineId, title = "Role2 Review", priority = 2, tagsCsv = "Role2")
+
+        val result = repo.allocateFromGuideline(week)
+        assertEquals(2, result.inserted)
+        assertEquals(0, result.updated)
         val compass = repo.observeCompass(week).first()
         assertEquals(2, compass.size)
         val roleIds = compass.map { it.roleId }.toSet()
         assertTrue(roleIds.containsAll(listOf(r1, r2)))
-        // Check week and priority range
         assertTrue(compass.all { it.weekStart == week })
-        assertTrue(compass.all { it.priority in 1..3 })
+        assertTrue(compass.any { it.goal.contains("Role1") })
+        assertTrue(compass.any { it.goal.contains("Role2") })
+        assertTrue(compass.map { it.priority }.toSet().containsAll(listOf(1, 2)))
     }
 
     @Test

@@ -11,7 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.TaskRepository
@@ -52,7 +51,7 @@ private fun QuadrantCard(card: QuadCard, onClick: () -> Unit) {
         .height(140.dp)
         .clickable { onClick() }) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Text(card.title, style = MaterialTheme.typography.titleSmall, color = Color.Black)
+            Text(card.title, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AssistChip(onClick = {}, label = { Text("件数 ${card.data.count}") })
@@ -62,9 +61,9 @@ private fun QuadrantCard(card: QuadCard, onClick: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             val topTitle = card.data.top?.title
             if (!topTitle.isNullOrBlank()) {
-                Text("最上位: $topTitle", maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.DarkGray)
+                Text("最上位: $topTitle", maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text("最上位: -", color = Color.DarkGray)
+                Text("最上位: -", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.weight(1f))
             // 役割色バーは後続で実装（MVPでは簡略）

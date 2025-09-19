@@ -114,6 +114,27 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     }
 
     // Franklin additions
+
+    fun updateTask(task: TaskEntity) {
+        viewModelScope.launch {
+            try {
+                repository.upsertTask(task)
+            } catch (t: Throwable) {
+                Log.e("GoalSwipe", "VM updateTask failed", t)
+            }
+        }
+    }
+
+    fun deleteTask(task: TaskEntity) {
+        viewModelScope.launch {
+            try {
+                repository.deleteTask(task)
+            } catch (t: Throwable) {
+                Log.e("GoalSwipe", "VM deleteTask failed", t)
+            }
+        }
+    }
+
     fun setTaskAbc(taskId: Long, abc: String) {
         viewModelScope.launch { repository.setTaskAbc(taskId, abc) }
     }
@@ -241,3 +262,4 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 }
+

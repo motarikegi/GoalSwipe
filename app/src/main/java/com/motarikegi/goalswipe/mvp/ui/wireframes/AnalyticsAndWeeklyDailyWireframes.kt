@@ -45,7 +45,7 @@ data class QuadrantCardDataUi(
 fun QuadrantCard(data: QuadrantCardDataUi, modifier: Modifier = Modifier) {
     Card(modifier) {
         Column(Modifier.padding(12.dp)) {
-            Text(data.title, style = MaterialTheme.typography.titleMedium, color = Color.Black)
+            Text(data.title, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AssistChip(onClick = {}, label = { Text("件数 ${data.count}") })
@@ -54,7 +54,7 @@ fun QuadrantCard(data: QuadrantCardDataUi, modifier: Modifier = Modifier) {
             }
             if (!data.topItemTitle.isNullOrBlank()) {
                 Spacer(Modifier.height(6.dp))
-                Text("Top: ${data.topItemTitle}", maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.DarkGray)
+                Text("Top: ${data.topItemTitle}", maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(8.dp))
             RoleColorBar(data.roleColorWeights, Modifier.fillMaxWidth().height(8.dp))
@@ -96,12 +96,12 @@ fun QuadrantDashboardGrid(q1: QuadrantCardDataUi, q2: QuadrantCardDataUi, q3: Qu
 fun WeeklyPinnedGuidelineCard(themes: List<String>, onAllocate: () -> Unit, onSummarize: () -> Unit) {
     Card(Modifier.fillMaxWidth().padding(8.dp)) {
         Column(Modifier.padding(12.dp)) {
-            Text("今週の指針", style = MaterialTheme.typography.titleMedium, color = Color.Black)
+            Text("今週の指針", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             if (themes.isEmpty()) {
-                Text("未設定", color = Color.DarkGray)
+                Text("未設定", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                themes.take(5).forEach { t -> Text("・$t", color = Color.DarkGray) }
+                themes.take(5).forEach { t -> Text("・$t", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,7 +132,7 @@ private fun DailyScheduleRow(task: TaskUi, onTimeBlock: (Long, Int) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoleChip(task.role)
             Spacer(Modifier.width(8.dp))
-            Text(task.title, color = Color.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             AssistChip(onClick = {}, label = { Text("${task.estimateMin}m") })
         }
         Spacer(Modifier.height(6.dp))
@@ -217,4 +217,5 @@ private fun PreviewDailyScheduleList() {
     )
     DailyScheduleList(tasks)
 }
+
 

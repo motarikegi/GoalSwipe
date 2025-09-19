@@ -46,11 +46,12 @@ fun ValuesSkeletonScreen() {
 @Composable
 private fun CenterColumn(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = Color.Black)
+        Text(title, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Color.DarkGray)
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         content()
     }
 }
+
 

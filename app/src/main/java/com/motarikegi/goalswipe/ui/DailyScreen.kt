@@ -14,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
@@ -65,7 +64,7 @@ fun DailyScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("今日のページ", style = MaterialTheme.typography.titleLarge, color = Color.Black)
+            Text("今日のページ", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { showAddTask = true }) { Text("＋タスク") }
             TextButton(onClick = { showAddGoal = true }) { Text("＋ゴール") }
@@ -78,24 +77,24 @@ fun DailyScreen(
         val compassPinned = viewModel.compass(weekStartPinned).collectAsState(initial = emptyList())
         Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
             Column(modifier = Modifier.padding(8.dp)) {
-                Text("今週の指針", style = MaterialTheme.typography.labelLarge, color = Color.Black)
+                Text("今週の指針", style = MaterialTheme.typography.labelLarge)
                 val wg = weeklyGoalsPinned.value
                 if (wg.isEmpty()) {
-                    Text("未設定", color = Color.DarkGray)
+                    Text("未設定", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    wg.take(3).forEach { g -> Text("・${g.title}", color = Color.DarkGray) }
+                    wg.take(3).forEach { g -> Text("・${g.title}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("ロール最優先", style = MaterialTheme.typography.labelLarge, color = Color.Black)
+                Text("ロール最優先", style = MaterialTheme.typography.labelLarge)
                 val comp = compassPinned.value
                 if (comp.isEmpty()) {
-                    Text("未設定（週画面の『指針から配分』で提案）", color = Color.DarkGray)
+                    Text("未設定（週画面の『指針から配分』で提案）", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    comp.take(3).forEach { c -> Text("・${c.goal}", color = Color.DarkGray) }
+                    comp.take(3).forEach { c -> Text("・${c.goal}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 Spacer(Modifier.height(6.dp))
                 val q2ratio by viewModel.weeklyQ2Ratio(weekStartPinned).collectAsState(initial = 0f)
-                Text("第Ⅱ比率: ${(q2ratio * 100).toInt()}%", color = Color.DarkGray)
+                Text("第Ⅱ比率: ${(q2ratio * 100).toInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -104,7 +103,7 @@ fun DailyScreen(
         Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
             Column(modifier = Modifier.padding(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ロール最優先", style = MaterialTheme.typography.titleSmall, color = Color.Black)
+                    Text("ロール最優先", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.width(8.dp))
                     val rolesCount = roles.size
                     val itemsCount = compass.size
@@ -128,15 +127,15 @@ fun DailyScreen(
             }
         }
         Divider()
-        Text("今日のタスク (ABC優先)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp), color = Color.Black)
+        Text("今日のタスク (ABC優先)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp))
         if (tasks.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
-                    Text("まだタスクがありません", color = Color.Black)
+                    Text("まだタスクがありません")
                     Spacer(Modifier.height(6.dp))
-                    Text("・左スワイプ: 完了  右スワイプ: 進行中", color = Color.DarkGray)
-                    Text("・A/B/Cをタップで優先度切替", color = Color.DarkGray)
-                    Text("・➞ 繰越、✕ 削除、@ 委任、□ ブロック", color = Color.DarkGray)
+                    Text("・左スワイプ: 完了  右スワイプ: 進行中", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("・A/B/Cをタップで優先度切替", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("・➞ 繰越、✕ 削除、@ 委任、□ ブロック", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -162,12 +161,12 @@ fun DailyScreen(
                                 else -> ""
                             }
                             Box(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(8.dp), contentAlignment = Alignment.CenterStart) {
-                                Text(text, color = Color.DarkGray)
+                                Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         },
                         content = {
                             ListItem(
-                                headlineContent = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Black) },
+                                headlineContent = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = {
                                     Column {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -315,15 +314,15 @@ private fun WeeklyCompassPanel(
     onAddForRole: (Long) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-        Text("ロール最優先", style = MaterialTheme.typography.titleMedium, color = Color.Black)
+        Text("ロール最優先", style = MaterialTheme.typography.titleMedium)
         roles.forEach { (id, name) ->
             val goal = items.firstOrNull { it.first == id }?.second
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(name, modifier = Modifier.weight(0.3f), color = Color.Black)
-                Text(goal ?: "未設定", modifier = Modifier.weight(0.6f), color = Color.DarkGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(name, modifier = Modifier.weight(0.3f))
+                Text(goal ?: "未設定", modifier = Modifier.weight(0.6f), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     text = if (goal == null) "追加" else "編集",
                     color = MaterialTheme.colorScheme.primary,
@@ -614,7 +613,7 @@ private fun WeeklyCompassPanelCompact(
     onAddForRole: (Long) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-        Text("ロール最優先", style = MaterialTheme.typography.titleMedium, color = Color.Black)
+        Text("ロール最優先", style = MaterialTheme.typography.titleMedium)
         val display = roles.take(2)
         val remain = (roles.size - display.size).coerceAtLeast(0)
         display.forEach { (id, name) ->
@@ -623,8 +622,8 @@ private fun WeeklyCompassPanelCompact(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(name, modifier = Modifier.weight(0.3f), color = Color.Black)
-                Text(goal ?: "未設定", modifier = Modifier.weight(0.6f), color = Color.DarkGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(name, modifier = Modifier.weight(0.3f))
+                Text(goal ?: "未設定", modifier = Modifier.weight(0.6f), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     text = if (goal == null) "追加" else "編集",
                     color = MaterialTheme.colorScheme.primary,
@@ -669,3 +668,4 @@ private fun formatDate(millis: Long?): String? {
         sdf.format(java.util.Date(millis))
     } catch (_: Throwable) { null }
 }
+

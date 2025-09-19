@@ -12,8 +12,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import com.motarikegi.goalswipe.data.entity.RoleEntity
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import androidx.compose.material3.TextButton
@@ -31,14 +31,14 @@ fun RolesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("役割マスター", color = Color.Black) },
+                title = { Text("役割マスター") },
                 navigationIcon = {
-                    if (onBack != null) { TextButton(onClick = onBack) { Text("戻る", color = Color.Black) } }
+                    if (onBack != null) { TextButton(onClick = onBack) { Text("戻る") } }
                 }
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { editing = null; showEditor = true }) { Text("＋役割", color = Color.Black) }
+            ExtendedFloatingActionButton(onClick = { editing = null; showEditor = true }) { Text("＋役割") }
         }
     ) { padding ->
         LazyColumn(modifier = modifier.fillMaxSize().padding(padding)) {
@@ -88,8 +88,8 @@ private fun RoleRow(
     onMoveDown: () -> Unit,
 ) {
     ListItem(
-        headlineContent = { Text(role.name, color = Color.Black) },
-        supportingContent = { Text("カテゴリ: ${role.category}", color = Color.DarkGray) },
+        headlineContent = { Text(role.name) },
+        supportingContent = { Text("カテゴリ: ${role.category}", color = MaterialTheme.colorScheme.onSurfaceVariant) },
         leadingContent = {
             Box(modifier = Modifier.size(16.dp, 40.dp).background(Color(role.color ?: 0xFF607D8B.toInt())))
         },
@@ -159,3 +159,4 @@ private fun RoleEditorDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } }
     )
 }
+

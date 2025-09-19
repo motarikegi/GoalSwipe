@@ -19,6 +19,9 @@ interface WeeklyGuidelineDao {
     @Query("SELECT * FROM weekly_themes WHERE guideline_id = :guidelineId ORDER BY priority ASC, id ASC")
     fun observeThemes(guidelineId: Long): Flow<List<WeeklyThemeEntity>>
 
+    @Query("SELECT * FROM weekly_themes WHERE guideline_id = :guidelineId ORDER BY priority ASC, id ASC")
+    suspend fun listThemes(guidelineId: Long): List<WeeklyThemeEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTheme(entity: WeeklyThemeEntity): Long
 

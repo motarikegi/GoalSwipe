@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.ui.RolesScreen
 import com.motarikegi.goalswipe.ui.WeeklyBoardScreen
@@ -40,10 +39,10 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
             Scaffold(
                 topBar = {
                     TopAppBar(
-                        title = { Text("Home", color = Color.Black) },
+                        title = { Text("Home") },
                         actions = {
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Daily) }) { Text("Daily", color = Color.Black) }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("Weekly", color = Color.Black) }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Daily) }) { Text("Daily") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("Weekly") }
                         }
                     )
                 }
@@ -60,11 +59,11 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
             Scaffold(
                 topBar = {
                     TopAppBar(
-                        title = { Text("Today", color = Color.Black) },
+                        title = { Text("Today") },
                         actions = {
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Home) }) { Text("Home", color = Color.Black) }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("Weekly", color = Color.Black) }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Roles) }) { Text("Roles", color = Color.Black) }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Home) }) { Text("Home") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("Weekly") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Roles) }) { Text("Roles") }
                         }
                     )
                 }
@@ -79,7 +78,7 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
         composable(Routes.Roles) { RolesScreen(viewModel = viewModel, onBack = { navController.popBackStack() }) }
         composable("quadrant/{id}") { backStackEntry ->
             val id = backStackEntry.arguments?.getString("id")?.toIntOrNull() ?: 1
-            Scaffold(topBar = { TopAppBar(title = { Text("Quadrant $id", color = Color.Black) }) }) { inner ->
+            Scaffold(topBar = { TopAppBar(title = { Text("Quadrant $id") }) }) { inner ->
                 com.motarikegi.goalswipe.ui.QuadrantListScreen(viewModel = viewModel, quadrant = id, modifier = modifier.padding(inner))
             }
         }
@@ -88,8 +87,9 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
 
 @Composable
 private fun PlaceholderScreen(title: String) {
-    Scaffold(topBar = { TopAppBar(title = { Text(title, color = Color.Black) }) }) { inner ->
+    Scaffold(topBar = { TopAppBar(title = { Text(title) }) }) { inner ->
         Spacer(modifier = Modifier.padding(inner).size(0.dp))
-        Text(text = "$title（準備中）", style = MaterialTheme.typography.titleMedium, color = Color.DarkGray, modifier = Modifier)
+        Text(text = "$title（準備中）", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier)
     }
 }
+

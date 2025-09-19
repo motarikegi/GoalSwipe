@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
@@ -55,8 +54,8 @@ fun MonthlyScreen(
     var title by remember { mutableStateOf("") }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("月間プラン", color = Color.Black) }, navigationIcon = {
-            if (onBack != null) TextButton(onClick = onBack) { Text("戻る", color = Color.Black) }
+        TopAppBar(title = { Text("月間プラン") }, navigationIcon = {
+            if (onBack != null) TextButton(onClick = onBack) { Text("戻る") }
         })
     }, floatingActionButton = {
         FloatingActionButton(onClick = { showAdd = true }) { Text("+") }
@@ -66,7 +65,7 @@ fun MonthlyScreen(
                 item {
                     Card(modifier = Modifier.padding(8.dp)) {
                         Column(Modifier.padding(12.dp)) {
-                            Text("未配分の目標が ${unallocatedGoals.size} 件あります", color = Color(0xFF8C0009))
+                            Text("未配分の目標が ${unallocatedGoals.size} 件あります", color = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = {
@@ -83,7 +82,7 @@ fun MonthlyScreen(
                     }
                 }
             }
-            item { Text("Master Task List", style = MaterialTheme.typography.titleMedium, color = Color.Black, modifier = Modifier.padding(8.dp)) }
+            item { Text("Master Task List", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp)) }
             item {
                 Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = importantOnly, onClick = { importantOnly = !importantOnly }, label = { Text("重要のみ") })
@@ -92,22 +91,22 @@ fun MonthlyScreen(
             }
             items(master, key = { it.id }) { t ->
                 ListItem(
-                    headlineContent = { Text(t.title, color = Color.Black) },
+                    headlineContent = { Text(t.title) },
                     supportingContent = {
                         Text(
                             (t.dueDate?.let { "期日: " + formatDate(it) } ?: "未期限(重要)"),
-                            color = Color.DarkGray
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
                 )
                 Divider()
             }
             item { Spacer(Modifier.height(12.dp)) }
-            item { Text("マイルストーン", style = MaterialTheme.typography.titleMedium, color = Color.Black, modifier = Modifier.padding(8.dp)) }
+            item { Text("マイルストーン", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp)) }
             items(milestones.value, key = { it.id }) { m ->
                 ListItem(
-                    headlineContent = { Text(m.title, color = Color.Black) },
-                    supportingContent = { Text("期日: " + (m.dueDate?.let { formatDate(it) } ?: "未設定"), color = Color.DarkGray) },
+                    headlineContent = { Text(m.title) },
+                    supportingContent = { Text("期日: " + (m.dueDate?.let { formatDate(it) } ?: "未設定"), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                 )
                 Divider()
             }
@@ -149,3 +148,4 @@ private fun formatDate(millis: Long): String {
     val y = cal.get(Calendar.YEAR); val m = cal.get(Calendar.MONTH) + 1; val d = cal.get(Calendar.DAY_OF_MONTH)
     return "%04d-%02d-%02d".format(y, m, d)
 }
+

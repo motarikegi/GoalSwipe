@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package com.motarikegi.goalswipe.ui
+import com.motarikegi.goalswipe.R
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -11,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -66,9 +66,9 @@ fun WeeklyBoardScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("今週の指針", color = Color.Black) },
+                title = { Text(stringResource(id = R.string.weekly_board_title)) },
                 navigationIcon = {
-                    if (onBack != null) { androidx.compose.material3.TextButton(onClick = onBack) { Text("戻る", color = Color.Black) } }
+                    if (onBack != null) { androidx.compose.material3.TextButton(onClick = onBack) { Text(stringResource(id = R.string.common_back)) } }
                 }
             )
         },
@@ -94,12 +94,12 @@ fun WeeklyBoardScreen(
                     OutlinedButton(onClick = { showDiff = true }) { Text("差分調整") }
                 }
             }
-            item { Text("今週の指針（テーマ）", style = MaterialTheme.typography.titleMedium, color = Color.Black, modifier = Modifier.padding(8.dp)) }
+            item { Text("今週の指針（テーマ）", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp)) }
             items(themes, key = { "theme-" + it.id }) { t ->
                 ListItem(
-                    headlineContent = { Text(t.title, color = Color.Black) },
+                    headlineContent = { Text(t.title) },
                     supportingContent = {
-                        Text("優先度: ${t.priority}  タグ: ${t.tagsCsv ?: "なし"}", color = Color.DarkGray)
+                        Text("優先度: ${t.priority}  タグ: ${t.tagsCsv ?: "なし"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     },
                 )
                 Divider()
@@ -109,7 +109,7 @@ fun WeeklyBoardScreen(
                 if (themes.isNotEmpty()) {
                     var idx by remember { mutableStateOf(0) }
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "編集対象: ${themes.getOrNull(idx)?.title ?: "-"}", color = Color.DarkGray, modifier = Modifier.weight(1f))
+                        Text(text = "編集対象: ${themes.getOrNull(idx)?.title ?: "-"}", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         OutlinedButton(onClick = { editingTheme = themes[idx] }, modifier = Modifier.padding(end = 8.dp)) { Text("編集") }
                         OutlinedButton(onClick = { deletingTheme = themes[idx] }, modifier = Modifier.padding(end = 8.dp)) { Text("削除") }
                         OutlinedButton(onClick = { if (themes.isNotEmpty()) idx = (idx + 1) % themes.size }) { Text("次へ") }
@@ -122,19 +122,19 @@ fun WeeklyBoardScreen(
                 item {
                     Card(modifier = Modifier.padding(8.dp)) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("No themes yet. Create one to plan the week.", color = Color.DarkGray)
+                            Text("No themes yet. Create one to plan the week.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(8.dp))
                             OutlinedButton(onClick = { showThemeEditor = true }) { Text("Add Theme") }
                         }
                     }
                 }
             }
-            item { Text("ロール最優先", style = MaterialTheme.typography.titleMedium, color = Color.Black, modifier = Modifier.padding(8.dp)) }
+            item { Text("ロール最優先", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp)) }
             items(compass, key = { "compass-" + it.id }) { c ->
                 val roleName = roles.firstOrNull { it.id == c.roleId }?.name ?: "Role"
                 ListItem(
-                    headlineContent = { Text(c.goal, color = Color.Black, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-                    supportingContent = { Text(roleName, color = Color.DarkGray) }
+                    headlineContent = { Text(c.goal, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    supportingContent = { Text(roleName, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 )
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     Spacer(Modifier.width(0.dp))
@@ -147,7 +147,7 @@ fun WeeklyBoardScreen(
                 item {
                     Card(modifier = Modifier.padding(8.dp)) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("未設定です。週テーマから追加してください。", color = Color.DarkGray)
+                            Text("未設定です。週テーマから追加してください。", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(8.dp))
                             OutlinedButton(onClick = {
                                 if (themes.isNotEmpty() && roles.isNotEmpty()) {
@@ -169,9 +169,9 @@ fun WeeklyBoardScreen(
             items(roles, key = { "role-" + it.id }) { role ->
                 val itemsForRole = goals.filter { it.roleId == role.id }
                 ListItem(
-                    headlineContent = { Text(role.name, color = Color.Black) },
+                    headlineContent = { Text(role.name) },
                     supportingContent = {
-                        Column { itemsForRole.take(3).forEach { g -> Text("・${g.title}", color = Color.DarkGray) } }
+                        Column { itemsForRole.take(3).forEach { g -> Text("・${g.title}", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     },
                     trailingContent = { TextButton(onClick = { editingRoleId = role.id; showEditor = true }) { Text("追加/編集") } }
                 )
@@ -241,10 +241,10 @@ fun WeeklyBoardScreen(
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(text = "Theme:")
-                    Text(text = themeTitles.getOrNull(selectedThemeIndex) ?: "-", color = Color.DarkGray)
+                    Text(text = themeTitles.getOrNull(selectedThemeIndex) ?: "-", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     Text(text = "Role:")
-                    Text(text = roleNames.getOrNull(selectedRoleIndex) ?: "-", color = Color.DarkGray)
+                    Text(text = roleNames.getOrNull(selectedRoleIndex) ?: "-", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     TextField(value = compassGoalText, onValueChange = { compassGoalText = it }, label = { Text("Goal") })
                     Spacer(Modifier.height(8.dp))
@@ -308,7 +308,24 @@ private fun ThemeEditorDialog(
                 TextField(value = title, onValueChange = { title = it }, label = { Text("タイトル") })
                 Spacer(Modifier.height(8.dp))
                 Text("優先度")
-                Row { (1..3).forEach { p -> AssistChip(onClick = { priority = p }, label = { Text(p.toString()) }, modifier = Modifier.padding(end = 6.dp), enabled = true) } }
+                Row {
+                    (1..3).forEach { p ->
+                        AssistChip(
+                            onClick = { priority = p },
+                            label = { Text(p.toString()) },
+                            modifier = Modifier.padding(end = 6.dp),
+                            enabled = true,
+                            colors = if (priority == p) {
+                                AssistChipDefaults.assistChipColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            } else {
+                                AssistChipDefaults.assistChipColors()
+                            }
+                        )
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 TextField(value = tags, onValueChange = { tags = it }, label = { Text("タグ（カンマ区切り）") })
                 Spacer(Modifier.height(8.dp))
@@ -346,7 +363,24 @@ private fun WeeklyGoalEditorDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("優先度")
-                Row { (1..3).forEach { p -> AssistChip(onClick = { priority = p }, label = { Text(p.toString()) }, leadingIcon = {}, modifier = Modifier.padding(end = 6.dp), enabled = true, colors = if (priority == p) AssistChipDefaults.assistChipColors(labelColor = Color.Black) else AssistChipDefaults.assistChipColors()) } }
+                Row {
+                    (1..3).forEach { p ->
+                        AssistChip(
+                            onClick = { priority = p },
+                            label = { Text(p.toString()) },
+                            modifier = Modifier.padding(end = 6.dp),
+                            enabled = true,
+                            colors = if (priority == p) {
+                                AssistChipDefaults.assistChipColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            } else {
+                                AssistChipDefaults.assistChipColors()
+                            }
+                        )
+                    }
+                }
             }
         },
         confirmButton = { TextButton(onClick = { onConfirm(title, values.getOrNull(selectedValueIndex)?.first, priority) }, enabled = title.isNotBlank()) { Text("保存") } },
@@ -390,7 +424,24 @@ private fun ThemeEditDialog(
                 TextField(value = title, onValueChange = { title = it }, label = { Text("タイトル") })
                 Spacer(Modifier.height(8.dp))
                 Text("優先度")
-                Row { (1..3).forEach { p -> AssistChip(onClick = { priority = p }, label = { Text(p.toString()) }, modifier = Modifier.padding(end = 6.dp), enabled = true) } }
+                Row {
+                    (1..3).forEach { p ->
+                        AssistChip(
+                            onClick = { priority = p },
+                            label = { Text(p.toString()) },
+                            modifier = Modifier.padding(end = 6.dp),
+                            enabled = true,
+                            colors = if (priority == p) {
+                                AssistChipDefaults.assistChipColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            } else {
+                                AssistChipDefaults.assistChipColors()
+                            }
+                        )
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 TextField(value = tags, onValueChange = { tags = it }, label = { Text("タグ（カンマ区切り）") })
                 Spacer(Modifier.height(8.dp))
@@ -416,6 +467,14 @@ private fun ThemeEditDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } }
     )
 }
+
+
+
+
+
+
+
+
 
 
 

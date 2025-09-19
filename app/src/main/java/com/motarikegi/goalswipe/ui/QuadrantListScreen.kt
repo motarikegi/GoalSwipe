@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -27,7 +26,7 @@ fun QuadrantListScreen(
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = contentPadding) {
         items(tasks, key = { it.id }) { t ->
             ListItem(
-                headlineContent = { Text(t.title, style = MaterialTheme.typography.bodyLarge, color = Color.Black) },
+                headlineContent = { Text(t.title, style = MaterialTheme.typography.bodyLarge) },
                 supportingContent = {
                     val sub = buildString {
                         if (!t.note.isNullOrBlank()) append(t.note)
@@ -37,9 +36,9 @@ fun QuadrantListScreen(
                             append("期限: $due")
                         }
                     }
-                    if (sub.isNotBlank()) Text(sub, color = Color.DarkGray)
+                    if (sub.isNotBlank()) Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 },
-                trailingContent = { Text(t.abc, color = Color.DarkGray) }
+                trailingContent = { Text(t.abc, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             )
         }
     }
@@ -52,3 +51,4 @@ private fun formatDate(millis: Long?): String? {
         sdf.format(java.util.Date(millis))
     } catch (_: Throwable) { null }
 }
+
