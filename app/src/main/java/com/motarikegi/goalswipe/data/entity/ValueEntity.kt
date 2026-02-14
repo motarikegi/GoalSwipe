@@ -12,6 +12,8 @@ data class ValueEntity(
     val id: Long = 0L,
     @ColumnInfo(name = "name")
     val name: String,
+    @ColumnInfo(name = "principle")
+    val principle: String? = null,
     @ColumnInfo(name = "color")
     val color: Int? = null,
     @ColumnInfo(name = "order_index")

@@ -19,15 +19,19 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.ui.RolesScreen
+import com.motarikegi.goalswipe.ui.ValuesAndPrinciplesScreen
 import com.motarikegi.goalswipe.ui.WeeklyBoardScreen
+import com.motarikegi.goalswipe.ui.MonthlyScreen
 
 object Routes {
     const val Setup = "setup"
     const val Home = "home"
     const val Weekly = "weekly"
+    const val Monthly = "monthly"
     const val Daily = "daily"
     const val Review = "review"
     const val Roles = "roles"
+    const val Values = "values"
 }
 
 @Composable
@@ -39,10 +43,11 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
             Scaffold(
                 topBar = {
                     TopAppBar(
-                        title = { Text("Home") },
+                        title = { Text("HOME") },
                         actions = {
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Daily) }) { Text("Daily") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("Weekly") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Daily) }) { Text("今日") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("週間") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Monthly) }) { Text("月間") }
                         }
                     )
                 }
@@ -55,27 +60,41 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
             }
         }
         composable(Routes.Weekly) { WeeklyBoardScreen(viewModel = viewModel, onBack = { navController.popBackStack() }) }
+        composable(Routes.Monthly) { MonthlyScreen(viewModel = viewModel, onBack = { navController.popBackStack() }) }
         composable(Routes.Daily) {
             Scaffold(
                 topBar = {
                     TopAppBar(
-                        title = { Text("Today") },
+                        title = { Text("今日") },
                         actions = {
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Home) }) { Text("Home") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("Weekly") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Roles) }) { Text("Roles") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Home) }) { Text("HOME") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("週間") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Monthly) }) { Text("月間") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Roles) }) { Text("役割") }
+                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Values) }) { Text("価値観") }
                         }
                     )
                 }
             ) { inner ->
                 DailyScreen(
                     viewModel = viewModel,
-                    modifier = modifier.padding(inner)
+                    modifier = modifier.padding(inner),
+                    onNavigateRoles = { navController.navigate(Routes.Roles) },
+                    onNavigateValues = { navController.navigate(Routes.Values) },
+                    onNavigateWeekly = { navController.navigate(Routes.Weekly) },
+                    onNavigateMonthly = { navController.navigate(Routes.Monthly) },
                 )
             }
         }
         composable(Routes.Review) { PlaceholderScreen(title = "ふりかえりレポート") }
-        composable(Routes.Roles) { RolesScreen(viewModel = viewModel, onBack = { navController.popBackStack() }) }
+        composable(Routes.Roles) {
+            RolesScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onNavigateValues = { navController.navigate(Routes.Values) }
+            )
+        }
+        composable(Routes.Values) { ValuesAndPrinciplesScreen(viewModel = viewModel, onBack = { navController.popBackStack() }) }
         composable("quadrant/{id}") { backStackEntry ->
             val id = backStackEntry.arguments?.getString("id")?.toIntOrNull() ?: 1
             Scaffold(topBar = { TopAppBar(title = { Text("Quadrant $id") }) }) { inner ->

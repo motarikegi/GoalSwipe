@@ -12,7 +12,7 @@ import androidx.room.PrimaryKey
         ForeignKey(entity = RoleEntity::class, parentColumns = ["id"], childColumns = ["role_id"], onDelete = ForeignKey.CASCADE),
         ForeignKey(entity = ValueEntity::class, parentColumns = ["id"], childColumns = ["value_id"], onDelete = ForeignKey.SET_NULL)
     ],
-    indices = [Index("week_start"), Index("role_id"), Index("value_id")]
+    indices = [Index("week_start"), Index("role_id"), Index("value_id"), Index("goal_id")]
 )
 data class WeeklyGoalEntity(
     @PrimaryKey(autoGenerate = true)
@@ -20,6 +20,7 @@ data class WeeklyGoalEntity(
     @ColumnInfo(name = "week_start") val weekStart: Long,
     @ColumnInfo(name = "role_id") val roleId: Long,
     @ColumnInfo(name = "value_id") val valueId: Long? = null,
+    @ColumnInfo(name = "goal_id") val goalId: Long? = null,
     @ColumnInfo(name = "title") val title: String,
     @ColumnInfo(name = "priority") val priority: Int = 1, // 1..3
     @ColumnInfo(name = "status") val status: String = "open", // open/done

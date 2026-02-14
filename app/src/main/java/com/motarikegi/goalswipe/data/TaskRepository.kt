@@ -10,12 +10,14 @@ import com.motarikegi.goalswipe.data.dao.TaskDao
 import com.motarikegi.goalswipe.data.dao.ValueDao
 import com.motarikegi.goalswipe.data.dao.WeeklyGoalDao
 import com.motarikegi.goalswipe.data.dao.TaskValueXrefDao
+import com.motarikegi.goalswipe.data.dao.RoleValueXrefDao
 import com.motarikegi.goalswipe.data.dao.ReviewSummaryDao
 import com.motarikegi.goalswipe.data.dao.WeeklyGuidelineDao
 import com.motarikegi.goalswipe.data.dao.CompassDao
 import com.motarikegi.goalswipe.data.dao.MissionDao
 import com.motarikegi.goalswipe.data.dao.MonthlyMilestoneDao
 import com.motarikegi.goalswipe.data.dao.MonthlyPlanDao
+import com.motarikegi.goalswipe.data.dao.WeeklyGoalTaskXrefDao
 import com.motarikegi.goalswipe.data.entity.DailySummaryEntity
 import com.motarikegi.goalswipe.data.entity.GoalEntity
 import com.motarikegi.goalswipe.data.entity.JournalEntryEntity
@@ -30,6 +32,8 @@ import com.motarikegi.goalswipe.data.entity.CompassItemEntity
 import com.motarikegi.goalswipe.data.entity.MissionEntity
 import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.MonthlyPlanEntity
+import com.motarikegi.goalswipe.data.entity.RoleValueXrefEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyGoalTaskXrefEntity
 import com.motarikegi.goalswipe.data.model.AllocationAction
 import com.motarikegi.goalswipe.data.model.GuidelineAllocationApplyItem
 import com.motarikegi.goalswipe.data.model.GuidelineAllocationDraft
@@ -52,17 +56,21 @@ class TaskRepository(private val db: AppDatabase) {
     private val valueDao: ValueDao = db.valueDao()
     private val weeklyGoalDao: WeeklyGoalDao = db.weeklyGoalDao()
     private val xrefDao: TaskValueXrefDao = db.taskValueXrefDao()
+    private val roleValueXrefDao: RoleValueXrefDao = db.roleValueXrefDao()
     private val reviewDao: ReviewSummaryDao = db.reviewSummaryDao()
     private val guidelineDao: WeeklyGuidelineDao = db.weeklyGuidelineDao()
     private val compassDao: CompassDao = db.compassDao()
     private val missionDao: MissionDao = db.missionDao()
     private val milestoneDao: MonthlyMilestoneDao = db.monthlyMilestoneDao()
     private val monthlyPlanDao: MonthlyPlanDao = db.monthlyPlanDao()
+    private val weeklyGoalTaskXrefDao: WeeklyGoalTaskXrefDao = db.weeklyGoalTaskXrefDao()
 
     // Goals
     fun observeGoals(): Flow<List<GoalEntity>> = goalDao.observeAll()
+    fun observeArchivedGoals(): Flow<List<GoalEntity>> = goalDao.observeArchived()
     suspend fun upsertGoal(goal: GoalEntity): Long = goalDao.upsert(goal)
     suspend fun deleteGoal(goal: GoalEntity) = goalDao.delete(goal)
+    suspend fun archiveGoal(id: Long, archived: Boolean) = goalDao.setArchived(id, archived)
 
     // Tasks
     fun observePendingTasks(): Flow<List<TaskEntity>> = taskDao.observePending()
@@ -201,6 +209,15 @@ class TaskRepository(private val db: AppDatabase) {
         roleDao.updateOrder(id, newOrder, System.currentTimeMillis())
     }
     suspend fun isRoleNameDuplicate(name: String): Boolean = roleDao.findByName(name) != null
+    fun observeRoleValueLinks(): Flow<List<RoleValueXrefEntity>> = roleValueXrefDao.observeAll()
+    suspend fun setRoleValues(roleId: Long, valueIds: List<Long>) {
+        db.withTransaction {
+            roleValueXrefDao.deleteByRole(roleId)
+            valueIds.distinct().forEach { valueId ->
+                roleValueXrefDao.insert(RoleValueXrefEntity(roleId = roleId, valueId = valueId))
+            }
+        }
+    }
 
     // Weekly compass (legacy removed): use Compass API
 
@@ -225,9 +242,13 @@ class TaskRepository(private val db: AppDatabase) {
     }
 
     suspend fun forwardTask(taskId: Long, days: Int = 1) {
-        val t = taskDao.getById(taskId) ?: return
-        val base = (t.dueDate ?: System.currentTimeMillis())
-        val cal = java.util.Calendar.getInstance().apply { timeInMillis = base; add(java.util.Calendar.DAY_OF_MONTH, days) }
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+            add(java.util.Calendar.DAY_OF_MONTH, days.coerceAtLeast(1))
+        }
         taskDao.updateDueDate(taskId, cal.timeInMillis, System.currentTimeMillis())
     }
 
@@ -241,8 +262,10 @@ class TaskRepository(private val db: AppDatabase) {
 
     // Values
     fun observeValues(): Flow<List<ValueEntity>> = valueDao.observeAll()
+    suspend fun upsertValue(value: ValueEntity): Long = valueDao.upsert(value)
     suspend fun upsertValue(name: String, color: Int? = null, order: Int = 0): Long =
         valueDao.upsert(ValueEntity(name = name, color = color, order = order))
+    suspend fun deleteValue(value: ValueEntity) = valueDao.delete(value)
 
     // Missions
     fun observeMissions(): Flow<List<MissionEntity>> = missionDao.observeAll()
@@ -253,25 +276,91 @@ class TaskRepository(private val db: AppDatabase) {
 
     // Weekly goals
     fun observeWeeklyGoals(weekStart: Long): Flow<List<WeeklyGoalEntity>> = weeklyGoalDao.observeByWeek(weekStart)
+    fun observeWeeklyGoalTaskLinks(): Flow<List<WeeklyGoalTaskXrefEntity>> = weeklyGoalTaskXrefDao.observeAll()
+    suspend fun setWeeklyGoalTasks(weeklyGoalId: Long, taskIds: List<Long>) {
+        val uniqueTaskIds = taskIds.distinct()
+        db.withTransaction {
+            weeklyGoalTaskXrefDao.deleteByWeeklyGoal(weeklyGoalId)
+            if (uniqueTaskIds.isNotEmpty()) {
+                // 1タスクは同一週内で1つの今週目標にのみ紐づける運用
+                weeklyGoalTaskXrefDao.deleteByTaskIdsExceptWeeklyGoal(weeklyGoalId, uniqueTaskIds)
+                uniqueTaskIds.forEach { taskId ->
+                    weeklyGoalTaskXrefDao.insert(
+                        WeeklyGoalTaskXrefEntity(
+                            weeklyGoalId = weeklyGoalId,
+                            taskId = taskId
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    suspend fun createTaskForWeeklyGoal(
+        weeklyGoalId: Long,
+        goalId: Long,
+        title: String,
+        note: String? = null,
+        dueDate: Long? = null,
+        urgency: Int = 1,
+        importance: Int = 2,
+        estimateMin: Int? = 60,
+        xp: Int = 10,
+    ): Long = db.withTransaction {
+        val taskId = upsertTaskClassified(
+            TaskEntity(
+                goalId = goalId,
+                title = title,
+                note = note,
+                dueDate = dueDate,
+                urgency = urgency,
+                importance = importance,
+                estimateMin = estimateMin,
+                xp = xp,
+            )
+        )
+        weeklyGoalTaskXrefDao.deleteByTaskIdsExceptWeeklyGoal(weeklyGoalId, listOf(taskId))
+        weeklyGoalTaskXrefDao.insert(
+            WeeklyGoalTaskXrefEntity(
+                weeklyGoalId = weeklyGoalId,
+                taskId = taskId
+            )
+        )
+        taskId
+    }
+
     suspend fun upsertWeeklyGoal(
+        weeklyGoalId: Long? = null,
         weekStart: Long,
         roleId: Long,
+        goalId: Long?,
         valueId: Long?,
         title: String,
         notes: String?,
         priority: Int = 1,
         status: String = "open",
-    ) = weeklyGoalDao.upsert(
-        WeeklyGoalEntity(
-            weekStart = weekStart,
-            roleId = roleId,
-            valueId = valueId,
-            title = title,
-            notes = notes,
-            priority = priority,
-            status = status
+    ) = db.withTransaction {
+        val id = weeklyGoalDao.upsert(
+            WeeklyGoalEntity(
+                id = weeklyGoalId ?: 0L,
+                weekStart = weekStart,
+                roleId = roleId,
+                goalId = goalId,
+                valueId = valueId,
+                title = title,
+                notes = notes,
+                priority = priority,
+                status = status
+            )
         )
-    )
+        compassDao.syncGoalBySourceWeeklyGoal(
+            weekStart = weekStart,
+            weeklyGoalId = id,
+            goal = title,
+            updatedAt = System.currentTimeMillis(),
+        )
+        id
+    }
 
     // Task-value tags
     suspend fun setTaskValues(taskId: Long, valueIds: List<Long>) {
@@ -295,14 +384,58 @@ class TaskRepository(private val db: AppDatabase) {
     suspend fun upsertWeeklyTheme(guidelineId: Long, title: String, priority: Int = 1, tagsCsv: String? = null, notes: String? = null) =
         guidelineDao.upsertTheme(WeeklyThemeEntity(guidelineId = guidelineId, title = title, priority = priority, tagsCsv = tagsCsv, notes = notes))
 
-    suspend fun updateWeeklyTheme(theme: WeeklyThemeEntity) = guidelineDao.upsertTheme(theme)
+    suspend fun replaceWeeklyTheme(weekStart: Long, title: String, tagsCsv: String? = null, notes: String? = null): Long =
+        db.withTransaction {
+            val guidelineId = ensureWeeklyGuideline(weekStart)
+            guidelineDao.deleteThemesByGuidelineId(guidelineId)
+            weeklyGoalDao.deleteByWeek(weekStart)
+            compassDao.deleteByWeek(weekStart)
+            guidelineDao.upsertTheme(
+                WeeklyThemeEntity(
+                    guidelineId = guidelineId,
+                    title = title,
+                    priority = 1,
+                    tagsCsv = tagsCsv,
+                    notes = notes,
+                )
+            )
+        }
+
+    suspend fun clearWeeklyThemeAndDerived(weekStart: Long) = db.withTransaction {
+        val guidelineId = ensureWeeklyGuideline(weekStart)
+        guidelineDao.deleteThemesByGuidelineId(guidelineId)
+        weeklyGoalDao.deleteByWeek(weekStart)
+        compassDao.deleteByWeek(weekStart)
+    }
+
+    suspend fun updateWeeklyTheme(theme: WeeklyThemeEntity) = guidelineDao.upsertTheme(theme.copy(priority = 1))
     suspend fun deleteWeeklyTheme(theme: WeeklyThemeEntity) = guidelineDao.deleteTheme(theme)
 
     // Compass
     fun observeCompass(weekStart: Long): Flow<List<CompassItemEntity>> = compassDao.observeByWeek(weekStart)
     suspend fun deleteCompassItem(item: CompassItemEntity) = compassDao.delete(item)
-    suspend fun upsertCompassItem(weekStart: Long, roleId: Long, goal: String, themeTag: String?, priority: Int) =
-        compassDao.upsert(CompassItemEntity(weekStart = weekStart, roleId = roleId, goal = goal, themeTag = themeTag, priority = priority))
+    suspend fun upsertCompassItem(
+        weekStart: Long,
+        roleId: Long,
+        goal: String,
+        themeTag: String?,
+        priority: Int,
+        sourceWeeklyGoalId: Long? = null,
+    ) =
+        db.withTransaction {
+            // 役割ごとの最優先アクションは1件運用にする
+            compassDao.deleteByWeekAndRole(weekStart, roleId)
+            compassDao.upsert(
+                CompassItemEntity(
+                    weekStart = weekStart,
+                    roleId = roleId,
+                    goal = goal,
+                    themeTag = themeTag,
+                    priority = priority,
+                    sourceWeeklyGoalId = sourceWeeklyGoalId,
+                )
+            )
+        }
 
     // Allocation: Guideline -> Compass (theme-driven heuristic)
     suspend fun allocateFromGuideline(weekStart: Long): GuidelineAllocationResult = db.withTransaction {
@@ -344,12 +477,14 @@ class TaskRepository(private val db: AppDatabase) {
             if (candidate != null) {
                 val needsUpdate = candidate.goal != desiredGoal ||
                     candidate.priority != desiredPriority ||
-                    candidate.themeTag != desiredTag
+                    candidate.themeTag != desiredTag ||
+                    candidate.sourceWeeklyGoalId != null
                 if (needsUpdate) {
                     val updatedEntity = candidate.copy(
                         goal = desiredGoal,
                         priority = desiredPriority,
                         themeTag = desiredTag,
+                        sourceWeeklyGoalId = null,
                         updatedAt = now,
                     )
                     compassDao.upsert(updatedEntity)
@@ -366,6 +501,7 @@ class TaskRepository(private val db: AppDatabase) {
                     priority = desiredPriority,
                     status = "open",
                     valueId = null,
+                    sourceWeeklyGoalId = null,
                     updatedAt = now,
                 )
                 compassDao.upsert(entity)
@@ -382,6 +518,51 @@ class TaskRepository(private val db: AppDatabase) {
             totalThemes = themes.size,
             rolesConsidered = roles.size,
         )
+    }
+
+    suspend fun syncCompassFromWeeklyGoals(weekStart: Long) = db.withTransaction {
+        val weeklyGoals = weeklyGoalDao.listByWeek(weekStart)
+        val bestGoalByRole = weeklyGoals
+            .sortedWith(compareBy<WeeklyGoalEntity> { it.roleId }.thenBy { it.priority }.thenBy { it.id })
+            .groupBy { it.roleId }
+            .mapValues { (_, list) -> list.first() }
+        val validGoalIds = weeklyGoals.map { it.id }.toSet()
+        val weeklyGoalById = weeklyGoals.associateBy { it.id }
+        val now = System.currentTimeMillis()
+
+        bestGoalByRole.forEach { (roleId, goal) ->
+            compassDao.deleteByWeekAndRole(weekStart, roleId)
+            compassDao.upsert(
+                CompassItemEntity(
+                    weekStart = weekStart,
+                    roleId = roleId,
+                    goal = goal.title,
+                    themeTag = "weekly_goal",
+                    priority = 1,
+                    status = "open",
+                    valueId = goal.valueId,
+                    sourceWeeklyGoalId = goal.id,
+                    updatedAt = now,
+                )
+            )
+        }
+
+        // 参照先の今週目標が消えたリンクは、手入力扱いに戻してリンクだけ外す
+        compassDao.listByWeek(weekStart)
+            .filter { item ->
+                val sourceId = item.sourceWeeklyGoalId ?: return@filter false
+                val source = weeklyGoalById[sourceId]
+                source == null || sourceId !in validGoalIds || source.roleId != item.roleId
+            }
+            .forEach { orphan ->
+                compassDao.upsert(
+                    orphan.copy(
+                        sourceWeeklyGoalId = null,
+                        themeTag = if (orphan.themeTag == "weekly_goal") null else orphan.themeTag,
+                        updatedAt = now,
+                    )
+                )
+            }
     }
 
     private fun pickExistingCandidate(
@@ -489,8 +670,29 @@ class TaskRepository(private val db: AppDatabase) {
 
     // Monthly milestones
     fun observeMilestones(planId: Long): Flow<List<MonthlyMilestoneEntity>> = milestoneDao.observeForPlan(planId)
-    suspend fun upsertMilestone(planId: Long, title: String, dueDate: Long?, goalId: Long?): Long =
-        milestoneDao.upsert(MonthlyMilestoneEntity(monthlyPlanId = planId, goalId = goalId, title = title, dueDate = dueDate))
+    suspend fun upsertMilestone(
+        planId: Long,
+        title: String,
+        dueDate: Long?,
+        goalId: Long?,
+        roleId: Long?,
+    ): Long = db.withTransaction {
+        val linkedGoalId = goalId ?: goalDao.upsert(
+            GoalEntity(
+                title = title,
+                targetDate = dueDate,
+            )
+        )
+        milestoneDao.upsert(
+            MonthlyMilestoneEntity(
+                monthlyPlanId = planId,
+                goalId = linkedGoalId,
+                roleId = roleId,
+                title = title,
+                dueDate = dueDate,
+            )
+        )
+    }
     suspend fun deleteMilestone(entity: MonthlyMilestoneEntity) = milestoneDao.delete(entity)
 
     suspend fun ensureMonthlyPlan(monthStart: Long): Long {

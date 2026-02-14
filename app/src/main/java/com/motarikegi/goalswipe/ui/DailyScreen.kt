@@ -3,6 +3,8 @@
 package com.motarikegi.goalswipe.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,22 +32,45 @@ fun DailyScreen(
     viewModel: TaskViewModel,
     modifier: Modifier = Modifier,
     onNavigateRoles: (() -> Unit)? = null,
+    onNavigateValues: (() -> Unit)? = null,
     onNavigateWeekly: (() -> Unit)? = null,
+    onNavigateMonthly: (() -> Unit)? = null,
 ) {
-    val roles by viewModel.roles.collectAsState(initial = emptyList())
-    val goals by viewModel.goals.collectAsState(initial = emptyList())
-    val tasks by viewModel.pendingTasks.collectAsState(initial = emptyList())
-    val weekStart = remember { weekStartMillis() }
-    val compass by viewModel.compass(weekStart).collectAsState(initial = emptyList())
-
     val context = LocalContext.current
+    val weekStart = remember(context) { weekStartMillis(context) }
+    val goals by viewModel.goals.collectAsState(initial = emptyList())
+    val archivedGoals by viewModel.archivedGoals.collectAsState(initial = emptyList())
+    val tasks by viewModel.pendingTasks.collectAsState(initial = emptyList())
+    val weeklyGoals by viewModel.weeklyGoals(weekStart).collectAsState(initial = emptyList())
+    val weeklyGoalById = remember(weeklyGoals) { weeklyGoals.associateBy { it.id } }
+    val weeklyGoalTaskLinks by viewModel.weeklyGoalTaskLinks().collectAsState(initial = emptyList())
+    val weeklyGoalTitleByTaskId = remember(weeklyGoalTaskLinks, weeklyGoalById) {
+        weeklyGoalTaskLinks
+            .mapNotNull { link ->
+                weeklyGoalById[link.weeklyGoalId]?.title?.let { title -> link.taskId to title }
+            }
+            .groupBy(keySelector = { it.first }, valueTransform = { it.second })
+            .mapValues { (_, titles) -> titles.distinct().joinToString(" / ") }
+    }
+    val todayTasks = remember(tasks) {
+        val tomorrowStart = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_MONTH, 1)
+        }.timeInMillis
+        tasks.filter { t ->
+            t.dueDate == null || t.dueDate < tomorrowStart
+        }
+    }
+    val completedTasks by viewModel.completedTasks.collectAsState(initial = emptyList())
     var showHelp by remember { mutableStateOf(false) }
     var autoOpenedHelp by remember { mutableStateOf(false) }
-    var editingRoleId by remember { mutableStateOf<Long?>(null) }
-    var compassText by remember { mutableStateOf("") }
     var showAddTask by remember { mutableStateOf(false) }
-    var showAddGoal by remember { mutableStateOf(false) }
+    var showCompletedHistory by remember { mutableStateOf(false) }
     var lastDelegateName by rememberSaveable { mutableStateOf("") }
+
     Column(modifier = modifier.fillMaxSize()) {
         LaunchedEffect(Unit) {
             if (!UserPrefs.isHelpDailyV1Seen(context)) {
@@ -64,71 +89,15 @@ fun DailyScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("今日のページ", style = MaterialTheme.typography.titleLarge)
+            Text("今日のタスク", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { showAddTask = true }) { Text("＋タスク") }
-            TextButton(onClick = { showAddGoal = true }) { Text("＋ゴール") }
+            TextButton(onClick = { showCompletedHistory = true }) { Text("履歴") }
             TextButton(onClick = { showHelp = true }) { Text("ヘルプ") }
-        }
-
-        // 週データのピン留め（今週の指針 / ロール最優先）
-        val weekStartPinned = remember { weekStartMillis() }
-        val weeklyGoalsPinned = viewModel.weeklyGoals(weekStartPinned).collectAsState(initial = emptyList())
-        val compassPinned = viewModel.compass(weekStartPinned).collectAsState(initial = emptyList())
-        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-            Column(modifier = Modifier.padding(8.dp)) {
-                Text("今週の指針", style = MaterialTheme.typography.labelLarge)
-                val wg = weeklyGoalsPinned.value
-                if (wg.isEmpty()) {
-                    Text("未設定", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    wg.take(3).forEach { g -> Text("・${g.title}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("ロール最優先", style = MaterialTheme.typography.labelLarge)
-                val comp = compassPinned.value
-                if (comp.isEmpty()) {
-                    Text("未設定（週画面の『指針から配分』で提案）", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    comp.take(3).forEach { c -> Text("・${c.goal}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-                Spacer(Modifier.height(6.dp))
-                val q2ratio by viewModel.weeklyQ2Ratio(weekStartPinned).collectAsState(initial = 0f)
-                Text("第Ⅱ比率: ${(q2ratio * 100).toInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        // ロール最優先（折りたたみ）
-        var collapsed by rememberSaveable { mutableStateOf(true) }
-        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-            Column(modifier = Modifier.padding(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ロール最優先", style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.width(8.dp))
-                    val rolesCount = roles.size
-                    val itemsCount = compass.size
-                    AssistChip(onClick = {}, label = { Text("役割 ${rolesCount}・指針 ${itemsCount}") })
-                    Spacer(Modifier.weight(1f))
-                    // 日画面では既定で非表示のまま（重複回避）。トグルは無効化。
-                    TextButton(onClick = { /* no-op */ }) { Text(if (collapsed) "展開" else "折りたたむ") }
-                    TextButton(onClick = { onNavigateWeekly?.invoke() }) { Text("週画面へ") }
-                }
-                if (!collapsed) {
-                    Spacer(Modifier.height(6.dp))
-                    WeeklyCompassPanelCompact(
-                        roles = roles.map { it.id to it.name },
-                        items = compass.map { it.roleId to it.goal },
-                        onAddForRole = { roleId ->
-                            editingRoleId = roleId
-                            compassText = compass.firstOrNull { it.roleId == roleId }?.goal ?: ""
-                        }
-                    )
-                }
-            }
         }
         Divider()
         Text("今日のタスク (ABC優先)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp))
-        if (tasks.isEmpty()) {
+        if (todayTasks.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
                     Text("まだタスクがありません")
@@ -140,7 +109,9 @@ fun DailyScreen(
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f)) {
-                items(tasks, key = { it.id }) { t ->
+                items(todayTasks, key = { it.id }) { t ->
+                    val goalTitle = goals.firstOrNull { it.id == t.goalId }?.title ?: "未設定ゴール"
+                    val linkedWeeklyGoal = weeklyGoalTitleByTaskId[t.id]
                     val dismissState = rememberSwipeToDismissBoxState(
                         positionalThreshold = { it * 0.3f },
                         confirmValueChange = { value ->
@@ -169,6 +140,10 @@ fun DailyScreen(
                                 headlineContent = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = {
                                     Column {
+                                        Text("ゴール: $goalTitle", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (!linkedWeeklyGoal.isNullOrBlank()) {
+                                            Text("今週目標: $linkedWeeklyGoal", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             AbcChip(selected = t.abc)
                                             Spacer(Modifier.width(12.dp))
@@ -227,21 +202,14 @@ fun DailyScreen(
                 }
             }
         }
-        // 簡易ノート欄（保存はViewModel経由）
-        var note by remember { mutableStateOf("") }
-        Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextField(value = note, onValueChange = {
-                note = it
-                viewModel.saveJournal(todayStartMillis(), it)
-            }, modifier = Modifier.weight(1f), label = { Text("今日のノート") })
-        }
     }
 
     if (showAddTask) {
         AddTaskQuickDialogV2(
             goals = goals.map { it.id to it.title },
+            weeklyGoals = emptyList(),
             onDismiss = { showAddTask = false },
-            onRequestAddGoal = { showAddGoal = true },
+            onRequestAddGoal = { onNavigateMonthly?.invoke() },
             onConfirm = { goalId, title, note, xp, dueDate, urgency, importance, estimateMin ->
                 if (goalId != null && title.isNotBlank()) {
                     viewModel.addTaskClassified(
@@ -261,48 +229,29 @@ fun DailyScreen(
         )
     }
 
-    if (showAddGoal) {
-        AddGoalQuickDialog(
-            onDismiss = { showAddGoal = false },
-            onConfirm = { title, desc, targetDate ->
-                if (title.isNotBlank()) {
-                    viewModel.addGoal(title.trim(), desc.ifBlank { null }, targetDate = targetDate)
-                }
-                showAddGoal = false
-            }
-        )
-    }
-
     if (showHelp) {
         AlertDialog(
             onDismissRequest = { showHelp = false },
             title = { Text("使い方のヒント") },
             text = {
                 Column {
-                    Text("・ロール最優先: 役割ごとに『追加/編集』で最優先ゴールを入力")
                     Text("・タスク: 左→右で進行中、右→左で完了")
                     Text("・ABC: チップをタップで優先度切替、↑↓で順番調整")
                     Text("・行ボタン: ➞繰越 / ✕削除 / @委任 / □時間ブロック")
-                    Text("・ノート: 画面下で今日のメモを保存")
+                    Text("・週の情報は Home に集約しています")
                 }
             },
             confirmButton = { TextButton(onClick = { showHelp = false }) { Text("閉じる") } }
         )
     }
 
-    if (editingRoleId != null) {
-        AlertDialog(
-            onDismissRequest = { editingRoleId = null },
-            title = { Text("ロール最優先: 役割の最優先ゴール") },
-            text = { TextField(value = compassText, onValueChange = { compassText = it }, label = { Text("ゴール") }) },
-            confirmButton = {
-                TextButton(onClick = {
-                    val roleId = editingRoleId!!
-                    viewModel.upsertCompassItem(weekStart, roleId, compassText.trim(), themeTag = null, priority = 1)
-                    editingRoleId = null
-                }, enabled = compassText.isNotBlank()) { Text("保存") }
-            },
-            dismissButton = { TextButton(onClick = { editingRoleId = null }) { Text("閉じる") } }
+    if (showCompletedHistory) {
+        val allGoals = (goals + archivedGoals).associateBy { it.id }
+        CompletedTaskHistoryDialog(
+            tasks = completedTasks,
+            goalTitleById = allGoals.mapValues { it.value.title },
+            onRestore = { taskId -> viewModel.markIncomplete(taskId) },
+            onDismiss = { showCompletedHistory = false },
         )
     }
 }
@@ -314,7 +263,14 @@ private fun WeeklyCompassPanel(
     onAddForRole: (Long) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-        Text("ロール最優先", style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("役割", modifier = Modifier.weight(0.3f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("最優先アクション", modifier = Modifier.weight(0.6f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(modifier = Modifier.weight(0.1f))
+        }
         roles.forEach { (id, name) ->
             val goal = items.firstOrNull { it.first == id }?.second
             Row(
@@ -480,11 +436,13 @@ private fun AddGoalQuickDialog(
 @Composable
 private fun AddTaskQuickDialogV2(
     goals: List<Pair<Long, String>>,
+    weeklyGoals: List<Triple<Long, String, Long?>>,
     onDismiss: () -> Unit,
     onRequestAddGoal: () -> Unit,
     onConfirm: (Long?, String, String, Int, Long?, Int, Int, Int?) -> Unit,
 ) {
     var selectedGoalIndex by remember { mutableStateOf(0) }
+    var selectedWeeklyGoalIndex by remember { mutableStateOf(-1) }
     var title by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var xpText by remember { mutableStateOf("10") }
@@ -518,12 +476,40 @@ private fun AddTaskQuickDialogV2(
         text = {
             if (goals.isEmpty()) {
                 Column {
-                    Text("先にゴールを追加してください")
-                    TextButton(onClick = onRequestAddGoal) { Text("ゴールを追加") }
+                    Text("先に月間マイルストーンを追加してください")
+                    TextButton(onClick = onRequestAddGoal) { Text("マイルストーンを追加") }
                 }
             } else {
                 Column {
-                    Text("ゴールを選択")
+                    if (weeklyGoals.isNotEmpty()) {
+                        Text("今週目標から反映（任意）")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(
+                                selected = selectedWeeklyGoalIndex == -1,
+                                onClick = { selectedWeeklyGoalIndex = -1 },
+                                label = { Text("なし") },
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                            weeklyGoals.take(5).forEachIndexed { idx, triple ->
+                                FilterChip(
+                                    selected = selectedWeeklyGoalIndex == idx,
+                                    onClick = {
+                                        selectedWeeklyGoalIndex = idx
+                                        val weeklyTitle = triple.second
+                                        val linkedGoalId = triple.third
+                                        if (title.isBlank()) title = weeklyTitle
+                                        if (note.isBlank()) note = "今週目標: $weeklyTitle"
+                                        val mapped = linkedGoalId?.let { gid -> goals.indexOfFirst { it.first == gid } } ?: -1
+                                        if (mapped >= 0) selectedGoalIndex = mapped
+                                    },
+                                    label = { Text(triple.second) },
+                                    modifier = Modifier.padding(end = 6.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Text("月間マイルストーンを選択")
                     goals.forEachIndexed { index, pair ->
                         Row(
                             modifier = Modifier
@@ -607,13 +593,119 @@ private fun SegmentedButtons3(
 }
 
 @Composable
+private fun CompletedTaskHistoryDialog(
+    tasks: List<com.motarikegi.goalswipe.data.entity.TaskEntity>,
+    goalTitleById: Map<Long, String>,
+    onRestore: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sorted = tasks.sortedByDescending { it.completedAt ?: 0L }.take(100)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("完了タスク履歴（最新100件）") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                if (sorted.isEmpty()) {
+                    Text("完了タスクはまだありません。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    sorted.forEach { task ->
+                        val goalTitle = goalTitleById[task.goalId] ?: "（アーカイブ済みマイルストーン）"
+                        val completed = formatDate(task.completedAt) ?: "-"
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("月間マイルストーン: $goalTitle", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("完了日: $completed", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = { onRestore(task.id) }) { Text("再開") }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("閉じる") } },
+    )
+}
+
+@Composable
+private fun GoalArchiveManagerDialog(
+    activeGoals: List<com.motarikegi.goalswipe.data.entity.GoalEntity>,
+    archivedGoals: List<com.motarikegi.goalswipe.data.entity.GoalEntity>,
+    onArchive: (Long) -> Unit,
+    onRestore: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("月間マイルストーン管理") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text("進行中マイルストーン", style = MaterialTheme.typography.labelLarge)
+                if (activeGoals.isEmpty()) {
+                    Text("なし", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    activeGoals.forEach { g ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(g.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TextButton(onClick = { onArchive(g.id) }) { Text("アーカイブ") }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(8.dp))
+                Text("アーカイブ済みマイルストーン", style = MaterialTheme.typography.labelLarge)
+                if (archivedGoals.isEmpty()) {
+                    Text("なし", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    archivedGoals.forEach { g ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(g.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TextButton(onClick = { onRestore(g.id) }) { Text("復元") }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("閉じる") } },
+    )
+}
+
+@Composable
 private fun WeeklyCompassPanelCompact(
     roles: List<Pair<Long, String>>,
     items: List<Pair<Long, String>>, // roleId to goal
     onAddForRole: (Long) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-        Text("ロール最優先", style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("役割", modifier = Modifier.weight(0.3f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("最優先アクション", modifier = Modifier.weight(0.6f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(modifier = Modifier.weight(0.1f))
+        }
         val display = roles.take(2)
         val remain = (roles.size - display.size).coerceAtLeast(0)
         display.forEach { (id, name) ->
@@ -639,15 +731,19 @@ private fun WeeklyCompassPanelCompact(
     }
 }
 
-private fun weekStartMillis(): Long {
+private fun weekStartMillis(context: android.content.Context): Long {
     val cal = Calendar.getInstance()
     cal.set(Calendar.HOUR_OF_DAY, 0)
     cal.set(Calendar.MINUTE, 0)
     cal.set(Calendar.SECOND, 0)
     cal.set(Calendar.MILLISECOND, 0)
-    // Assume week starts on Monday; TODO: make configurable
     val dow = cal.get(Calendar.DAY_OF_WEEK)
-    val offset = when (dow) { Calendar.SUNDAY -> 6 else -> dow - Calendar.MONDAY }
+    val sundayStart = UserPrefs.isWeekStartSunday(context)
+    val offset = if (sundayStart) {
+        (dow - Calendar.SUNDAY + 7) % 7
+    } else {
+        if (dow == Calendar.SUNDAY) 6 else dow - Calendar.MONDAY
+    }
     cal.add(Calendar.DAY_OF_MONTH, -offset)
     return cal.timeInMillis
 }

@@ -21,6 +21,8 @@ import com.motarikegi.goalswipe.data.dao.TaskValueXrefDao
 import com.motarikegi.goalswipe.data.dao.ReviewSummaryDao
 import com.motarikegi.goalswipe.data.dao.WeeklyGuidelineDao
 import com.motarikegi.goalswipe.data.dao.CompassDao
+import com.motarikegi.goalswipe.data.dao.RoleValueXrefDao
+import com.motarikegi.goalswipe.data.dao.WeeklyGoalTaskXrefDao
 import com.motarikegi.goalswipe.data.entity.DailySummaryEntity
 import com.motarikegi.goalswipe.data.entity.EventLogEntity
 import com.motarikegi.goalswipe.data.entity.GoalEntity
@@ -40,6 +42,8 @@ import com.motarikegi.goalswipe.data.entity.WeeklyPlanTaskXref
 import com.motarikegi.goalswipe.data.entity.WeeklyGuidelineEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity
 import com.motarikegi.goalswipe.data.entity.CompassItemEntity
+import com.motarikegi.goalswipe.data.entity.RoleValueXrefEntity
+import com.motarikegi.goalswipe.data.entity.WeeklyGoalTaskXrefEntity
 
     @Database(
         entities = [
@@ -62,8 +66,10 @@ import com.motarikegi.goalswipe.data.entity.CompassItemEntity
             WeeklyGuidelineEntity::class,
             WeeklyThemeEntity::class,
             CompassItemEntity::class,
+            RoleValueXrefEntity::class,
+            WeeklyGoalTaskXrefEntity::class,
         ],
-        version = 10,
+        version = 16,
         exportSchema = true,
     )
 abstract class AppDatabase : RoomDatabase() {
@@ -83,6 +89,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reviewSummaryDao(): ReviewSummaryDao
     abstract fun weeklyGuidelineDao(): WeeklyGuidelineDao
     abstract fun compassDao(): CompassDao
+    abstract fun roleValueXrefDao(): RoleValueXrefDao
+    abstract fun weeklyGoalTaskXrefDao(): WeeklyGoalTaskXrefDao
 
     companion object {
         @Volatile
@@ -104,6 +112,12 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
+            MIGRATION_10_11,
+            MIGRATION_11_12,
+            MIGRATION_12_13,
+            MIGRATION_13_14,
+            MIGRATION_14_15,
+            MIGRATION_15_16,
         ).build().also { INSTANCE = it }
             }
     }
@@ -439,6 +453,145 @@ abstract class AppDatabase : RoomDatabase() {
             db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_monthly_plan_id ON monthly_milestones(monthly_plan_id)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_goal_id ON monthly_milestones(goal_id)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_due_date ON monthly_milestones(due_date)")
+        }
+    }
+
+    private object MIGRATION_10_11 : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE compass_items ADD COLUMN source_weekly_goal_id INTEGER")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_compass_items_source_weekly_goal_id ON compass_items(source_weekly_goal_id)")
+        }
+    }
+
+    private object MIGRATION_11_12 : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE weekly_goals ADD COLUMN goal_id INTEGER")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_goals_goal_id ON weekly_goals(goal_id)")
+        }
+    }
+
+    private object MIGRATION_12_13 : Migration(12, 13) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE core_values ADD COLUMN principle TEXT")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS role_value_xref (
+                    role_id INTEGER NOT NULL,
+                    value_id INTEGER NOT NULL,
+                    PRIMARY KEY(role_id, value_id),
+                    FOREIGN KEY(role_id) REFERENCES roles(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(value_id) REFERENCES core_values(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_role_value_xref_value_id ON role_value_xref(value_id)")
+        }
+    }
+
+    private object MIGRATION_13_14 : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE monthly_milestones ADD COLUMN role_id INTEGER")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_role_id ON monthly_milestones(role_id)")
+        }
+    }
+
+    private object MIGRATION_14_15 : Migration(14, 15) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Rebuild monthly_milestones to ensure role_id foreign key exists for upgraded DBs.
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS monthly_milestones_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    monthly_plan_id INTEGER NOT NULL,
+                    goal_id INTEGER,
+                    role_id INTEGER,
+                    title TEXT NOT NULL,
+                    due_date INTEGER,
+                    FOREIGN KEY(monthly_plan_id) REFERENCES monthly_plans(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(goal_id) REFERENCES goals(id) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(role_id) REFERENCES roles(id) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT INTO monthly_milestones_new (id, monthly_plan_id, goal_id, role_id, title, due_date)
+                SELECT id, monthly_plan_id, goal_id, role_id, title, due_date FROM monthly_milestones
+                """.trimIndent()
+            )
+            db.execSQL("DROP TABLE IF EXISTS monthly_milestones")
+            db.execSQL("ALTER TABLE monthly_milestones_new RENAME TO monthly_milestones")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_monthly_plan_id ON monthly_milestones(monthly_plan_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_goal_id ON monthly_milestones(goal_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_role_id ON monthly_milestones(role_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_due_date ON monthly_milestones(due_date)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS weekly_goal_task_xref (
+                    weekly_goal_id INTEGER NOT NULL,
+                    task_id INTEGER NOT NULL,
+                    PRIMARY KEY(weekly_goal_id, task_id),
+                    FOREIGN KEY(weekly_goal_id) REFERENCES weekly_goals(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(task_id) REFERENCES tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_goal_task_xref_task_id ON weekly_goal_task_xref(task_id)")
+        }
+    }
+
+    private object MIGRATION_15_16 : Migration(15, 16) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Repair migration for devices that already reached v15 with incomplete table constraints.
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS monthly_milestones_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    monthly_plan_id INTEGER NOT NULL,
+                    goal_id INTEGER,
+                    role_id INTEGER,
+                    title TEXT NOT NULL,
+                    due_date INTEGER,
+                    FOREIGN KEY(monthly_plan_id) REFERENCES monthly_plans(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(goal_id) REFERENCES goals(id) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(role_id) REFERENCES roles(id) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT INTO monthly_milestones_new (id, monthly_plan_id, goal_id, role_id, title, due_date)
+                SELECT id, monthly_plan_id, goal_id, role_id, title, due_date FROM monthly_milestones
+                """.trimIndent()
+            )
+            db.execSQL("DROP TABLE IF EXISTS monthly_milestones")
+            db.execSQL("ALTER TABLE monthly_milestones_new RENAME TO monthly_milestones")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_monthly_plan_id ON monthly_milestones(monthly_plan_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_goal_id ON monthly_milestones(goal_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_role_id ON monthly_milestones(role_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_due_date ON monthly_milestones(due_date)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS weekly_goal_task_xref_new (
+                    weekly_goal_id INTEGER NOT NULL,
+                    task_id INTEGER NOT NULL,
+                    PRIMARY KEY(weekly_goal_id, task_id),
+                    FOREIGN KEY(weekly_goal_id) REFERENCES weekly_goals(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(task_id) REFERENCES tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO weekly_goal_task_xref_new (weekly_goal_id, task_id)
+                SELECT weekly_goal_id, task_id FROM weekly_goal_task_xref
+                """.trimIndent()
+            )
+            db.execSQL("DROP TABLE IF EXISTS weekly_goal_task_xref")
+            db.execSQL("ALTER TABLE weekly_goal_task_xref_new RENAME TO weekly_goal_task_xref")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_goal_task_xref_task_id ON weekly_goal_task_xref(task_id)")
         }
     }
 }
