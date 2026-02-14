@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -45,7 +46,9 @@ fun AccessibleCard(
 
 @Composable
 fun FocusOrderedButtons() {
-    val first = FocusRequester(); val second = FocusRequester(); val third = FocusRequester()
+    val first = remember { FocusRequester() }
+    val second = remember { FocusRequester() }
+    val third = remember { FocusRequester() }
     Row(Modifier.fillMaxWidth()) {
         Button(onClick = {}, modifier = Modifier
             .focusRequester(first)

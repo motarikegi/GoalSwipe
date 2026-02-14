@@ -15,5 +15,28 @@
     <!-- アクセシビリティ -->
     <string name="a11y_role_color">役割色</string>
     <string name="a11y_card">カード</string>
-</resources>
 
+    <!-- 共通 / 週次ボード -->
+    <string name="add_to_compass">コンパスへ追加</string>
+    <string name="confirm_add">追加</string>
+    <string name="weekly_board_title">週次ボード</string>
+    <string name="common_back">戻る</string>
+    <string name="common_cancel">キャンセル</string>
+    <string name="action_edit">編集</string>
+    <string name="action_delete">削除</string>
+    <string name="task_more_actions">その他の操作</string>
+    <string name="task_delete_confirm_title">タスクを削除</string>
+    <string name="task_delete_confirm_message">%1$s を削除しますか？この操作は取り消せません。</string>
+    <string name="task_dialog_add_title">タスクを追加</string>
+    <string name="task_dialog_add_confirm">追加</string>
+    <string name="task_dialog_edit_title">タスクを編集</string>
+    <string name="task_dialog_edit_confirm">更新</string>
+    <string name="compass_delete_confirm_title">コンパス項目を削除</string>
+    <string name="compass_delete_confirm_message">%1$s を削除しますか？この操作は取り消せません。</string>
+    <string name="weekly_board_allocate_button">指針から配分</string>
+    <string name="weekly_board_diff_button">差分調整</string>
+    <string name="weekly_board_allocate_help_action">指針から配分の説明</string>
+    <string name="weekly_board_allocate_help_title">指針から配分とは？</string>
+    <string name="weekly_board_allocate_help_body">週テーマを基に、各ロールのコンパス項目を自動で提案します。週テーマとロールが揃っているときに押すと、未設定のロールに今週やるべきことをまとめて登録できます。</string>
+    <string name="common_ok">OK</string>
+</resources>

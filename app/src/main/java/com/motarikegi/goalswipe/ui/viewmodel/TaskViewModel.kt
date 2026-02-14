@@ -165,6 +165,9 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         viewModelScope.launch { repository.upsertCompassItem(weekStart, roleId, goal, themeTag, priority) }
     }
 
+    fun deleteCompassItem(item: CompassItemEntity) {
+        viewModelScope.launch { repository.deleteCompassItem(item) }
+    }
     fun upsertWeeklyGoal(
         weekStart: Long,
         roleId: Long,
@@ -195,6 +198,13 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
 
     fun upsertWeeklyTheme(guidelineId: Long, title: String, priority: Int, tagsCsv: String?, notes: String?) {
         viewModelScope.launch { repository.upsertWeeklyTheme(guidelineId, title, priority, tagsCsv, notes) }
+    }
+
+    fun addWeeklyTheme(weekStart: Long, title: String, priority: Int, tagsCsv: String?, notes: String?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val guidelineId = repository.ensureWeeklyGuideline(weekStart)
+            repository.upsertWeeklyTheme(guidelineId, title, priority, tagsCsv, notes)
+        }
     }
 
     fun updateWeeklyTheme(theme: com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity) {

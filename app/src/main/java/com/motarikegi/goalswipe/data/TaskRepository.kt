@@ -30,6 +30,11 @@ import com.motarikegi.goalswipe.data.entity.CompassItemEntity
 import com.motarikegi.goalswipe.data.entity.MissionEntity
 import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.MonthlyPlanEntity
+import com.motarikegi.goalswipe.data.model.AllocationAction
+import com.motarikegi.goalswipe.data.model.GuidelineAllocationApplyItem
+import com.motarikegi.goalswipe.data.model.GuidelineAllocationDraft
+import com.motarikegi.goalswipe.data.model.GuidelineAllocationResult
+import com.motarikegi.goalswipe.data.model.GuidelineAllocationSuggestion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
@@ -132,14 +137,6 @@ class TaskRepository(private val db: AppDatabase) {
         else -> taskDao.observeQ4List()
     }
 
-    data class GuidelineAllocationResult(
-        val inserted: Int,
-        val updated: Int,
-        val alreadyAligned: Int,
-        val totalThemes: Int,
-        val rolesConsidered: Int,
-    )
-
     fun observeTodaySummary(): Flow<DailySummaryEntity?> = dailyDao.observeByDate(todayInt())
 
     suspend fun completeTask(taskId: Long) {
@@ -170,8 +167,7 @@ class TaskRepository(private val db: AppDatabase) {
             val task = taskDao.getById(taskId)
             val updated = taskDao.markIncomplete(taskId)
             if (updated > 0 && task != null && task.completedAt != null) {
-                // roll back from the day it was completed; for simplicity, adjust today
-                val date = todayInt()
+                val date = dateInt(task.completedAt)
                 val xp = task.xp
                 val affected = dailyDao.accumulate(date, -1, -xp)
                 if (affected == 0) {
@@ -185,6 +181,14 @@ class TaskRepository(private val db: AppDatabase) {
                 }
             }
         }
+    }
+
+    private fun dateInt(millis: Long): Int {
+        val cal = Calendar.getInstance().apply { timeInMillis = millis }
+        val y = cal.get(Calendar.YEAR)
+        val m = cal.get(Calendar.MONTH) + 1
+        val d = cal.get(Calendar.DAY_OF_MONTH)
+        return y * 10000 + m * 100 + d
     }
 
     // Roles
@@ -296,6 +300,7 @@ class TaskRepository(private val db: AppDatabase) {
 
     // Compass
     fun observeCompass(weekStart: Long): Flow<List<CompassItemEntity>> = compassDao.observeByWeek(weekStart)
+    suspend fun deleteCompassItem(item: CompassItemEntity) = compassDao.delete(item)
     suspend fun upsertCompassItem(weekStart: Long, roleId: Long, goal: String, themeTag: String?, priority: Int) =
         compassDao.upsert(CompassItemEntity(weekStart = weekStart, roleId = roleId, goal = goal, themeTag = themeTag, priority = priority))
 
@@ -503,3 +508,4 @@ class TaskRepository(private val db: AppDatabase) {
         return Breadcrumb(goal?.title, mission?.title, null)
     }
 }
+

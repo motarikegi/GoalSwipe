@@ -14,6 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
@@ -23,6 +26,7 @@ import com.motarikegi.goalswipe.data.pref.UserPrefs
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity
+import com.motarikegi.goalswipe.data.entity.CompassItemEntity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -54,6 +58,8 @@ fun WeeklyBoardScreen(
     var selectedThemeIndex by remember { mutableStateOf(0) }
     var selectedRoleIndex by remember { mutableStateOf(0) }
     var compassGoalText by remember { mutableStateOf("") }
+    var showAllocateHelp by remember { mutableStateOf(false) }
+    var deletingCompass by remember { mutableStateOf<CompassItemEntity?>(null) }
     val scope = rememberCoroutineScope()
     var summarizeBusy by remember { mutableStateOf(false) }
     var allocateBusy by remember { mutableStateOf(false) }
@@ -108,11 +114,13 @@ fun WeeklyBoardScreen(
             item {
                 if (themes.isNotEmpty()) {
                     var idx by remember { mutableStateOf(0) }
+                    val safeIdx = idx.coerceIn(0, themes.lastIndex)
+                    val currentTheme = themes[safeIdx]
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "編集対象: ${themes.getOrNull(idx)?.title ?: "-"}", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                        OutlinedButton(onClick = { editingTheme = themes[idx] }, modifier = Modifier.padding(end = 8.dp)) { Text("編集") }
-                        OutlinedButton(onClick = { deletingTheme = themes[idx] }, modifier = Modifier.padding(end = 8.dp)) { Text("削除") }
-                        OutlinedButton(onClick = { if (themes.isNotEmpty()) idx = (idx + 1) % themes.size }) { Text("次へ") }
+                        Text(text = "編集対象: ${currentTheme.title}", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        OutlinedButton(onClick = { editingTheme = currentTheme }, modifier = Modifier.padding(end = 8.dp)) { Text("編集") }
+                        OutlinedButton(onClick = { deletingTheme = currentTheme }, modifier = Modifier.padding(end = 8.dp)) { Text("削除") }
+                        OutlinedButton(onClick = { if (themes.isNotEmpty()) idx = (safeIdx + 1) % themes.size }) { Text("次へ") }
                     }
                 }
             }
@@ -202,9 +210,8 @@ fun WeeklyBoardScreen(
         ThemeEditorDialog(
             onDismiss = { showThemeEditor = false },
             onConfirm = { title, priority, tags, notes ->
-                val g = guideline.value
-                if (g != null && title.isNotBlank()) {
-                    viewModel.upsertWeeklyTheme(g.id, title.trim(), priority, tags.ifBlank { null }, notes.ifBlank { null })
+                if (title.isNotBlank()) {
+                    viewModel.addWeeklyTheme(weekStart, title.trim(), priority, tags.ifBlank { null }, notes.ifBlank { null })
                 }
                 showThemeEditor = false
             }
@@ -467,6 +474,12 @@ private fun ThemeEditDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } }
     )
 }
+
+
+
+
+
+
 
 
 

@@ -3,7 +3,6 @@ package com.motarikegi.goalswipe.data
 import android.content.Context
 import android.util.Log
 import java.io.File
-import java.nio.channels.FileChannel
 
 /**
  * 軽量スナップショット/ロールバック（壊れたセッションからの安全復旧）
@@ -53,8 +52,9 @@ object DbSnapshotRollback {
 
     private fun copyIfExists(src: File, dst: File) {
         if (!src.exists()) return
-        FileChannel.open(src.toPath()).use { s ->
-            FileChannel.open(dst.toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE, java.nio.file.StandardOpenOption.TRUNCATE_EXISTING).use { d ->
+        dst.parentFile?.mkdirs()
+        src.inputStream().channel.use { s ->
+            dst.outputStream().channel.use { d ->
                 s.transferTo(0, s.size(), d)
             }
         }
@@ -79,4 +79,3 @@ object SafeDatabaseOpen {
         }
     }
 }
-
