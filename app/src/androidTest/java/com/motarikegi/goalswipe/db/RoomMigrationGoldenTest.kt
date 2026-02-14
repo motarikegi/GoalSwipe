@@ -46,7 +46,7 @@ class RoomMigrationGoldenTest {
 /**
  * 便宜上: 現行versionやMigration配列をここで提供（実装に合わせて置換）
  */
-object AppDatabaseVersion { const val CURRENT = 10 }
+object AppDatabaseVersion { const val CURRENT = 16 }
 object AppMigrations {
     fun migrations(): Array<androidx.room.migration.Migration> = arrayOf()
 }

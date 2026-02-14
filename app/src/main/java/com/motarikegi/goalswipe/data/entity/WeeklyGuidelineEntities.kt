@@ -40,7 +40,7 @@ data class WeeklyThemeEntity(
 
 @Entity(
     tableName = "compass_items",
-    indices = [Index("week_start"), Index("role_id"), Index("priority")]
+    indices = [Index("week_start"), Index("role_id"), Index("priority"), Index("source_weekly_goal_id")]
 )
 data class CompassItemEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0L,
@@ -51,6 +51,6 @@ data class CompassItemEntity(
     @ColumnInfo(name = "priority") val priority: Int = 1,
     @ColumnInfo(name = "status") val status: String = "open",
     @ColumnInfo(name = "value_id") val valueId: Long? = null,
+    @ColumnInfo(name = "source_weekly_goal_id") val sourceWeeklyGoalId: Long? = null,
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis(),
 )
-

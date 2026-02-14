@@ -1,0 +1,197 @@
+diff --git a/app/src/main/java/com/motarikegi/goalswipe/data/TaskRepository.kt b/app/src/main/java/com/motarikegi/goalswipe/data/TaskRepository.kt
+index c31ee76..ca1adb7 100644
+--- a/app/src/main/java/com/motarikegi/goalswipe/data/TaskRepository.kt
++++ b/app/src/main/java/com/motarikegi/goalswipe/data/TaskRepository.kt
+@@
+     data class GuidelineAllocationResult(
+         val inserted: Int,
+         val updated: Int,
+         val alreadyAligned: Int,
+         val totalThemes: Int,
+         val rolesConsidered: Int,
+     )
++
++    enum class AllocationAction { INSERT, UPDATE }
++
++    data class GuidelineAllocationSuggestion(
++        val id: String,
++        val roleId: Long,
++        val roleName: String,
++        val themeId: Long?,
++        val themeTitle: String?,
++        val proposedGoal: String,
++        val proposedTag: String?,
++        val proposedPriority: Int,
++        val existingItemId: Long?,
++        val existingGoal: String?,
++        val action: AllocationAction,
++    )
++
++    data class GuidelineAllocationDraft(
++        val weekStart: Long,
++        val suggestions: List<GuidelineAllocationSuggestion>,
++        val summary: GuidelineAllocationResult,
++        val missingThemes: Boolean,
++        val missingRoles: Boolean,
++    )
+@@
+-    suspend fun allocateFromGuideline(weekStart: Long): GuidelineAllocationResult = db.withTransaction {
++    suspend fun generateGuidelineAllocation(weekStart: Long): GuidelineAllocationDraft = db.withTransaction {
+         val guidelineId = ensureWeeklyGuideline(weekStart)
+         val themes = guidelineDao.listThemes(guidelineId)
+         val roles = roleDao.getActiveOnce()
+         if (themes.isEmpty() || roles.isEmpty()) {
+-            return@withTransaction GuidelineAllocationResult(
+-                inserted = 0,
+-                updated = 0,
+-                alreadyAligned = 0,
+-                totalThemes = themes.size,
+-                rolesConsidered = roles.size,
+-            )
++            return@withTransaction GuidelineAllocationDraft(
++                weekStart = weekStart,
++                suggestions = emptyList(),
++                summary = GuidelineAllocationResult(
++                    inserted = 0,
++                    updated = 0,
++                    alreadyAligned = 0,
++                    totalThemes = themes.size,
++                    rolesConsidered = roles.size,
++                ),
++                missingThemes = themes.isEmpty(),
++                missingRoles = roles.isEmpty(),
++            )
+         }
+ 
+         val rolesOrdered = roles.sortedWith(compareBy<RoleEntity> { it.order }.thenBy { it.id })
+         val existing = compassDao.listByWeek(weekStart)
+         val existingLoad = existing.groupBy { it.roleId }.mapValues { it.value.size }
+         val incrementalLoad = mutableMapOf<Long, Int>()
+         val existingByRole = existing.groupBy { it.roleId }.mapValues { entry ->
+             entry.value.sortedWith(compareBy<CompassItemEntity> { it.priority }.thenBy { it.id }).toMutableList()
+         }.toMutableMap()
+ 
+         val suggestions = mutableListOf<GuidelineAllocationSuggestion>()
+         val sortedThemes = themes.sortedWith(compareBy<WeeklyThemeEntity> { it.priority }.thenBy { it.id })
+ 
+         for (theme in sortedThemes) {
+             val role = selectRoleForTheme(theme, rolesOrdered, existingLoad, incrementalLoad)
+             val desiredGoal = buildCompassGoal(theme, role)
+             val desiredPriority = theme.priority.coerceAtLeast(1)
+             val desiredTag = chooseThemeTag(theme, role)
+ 
+             val reuseList = existingByRole[role.id]
+             val candidate = reuseList?.let { pickExistingCandidate(desiredGoal, desiredTag, role, it) }
+             suggestions += if (candidate != null) {
+                 GuidelineAllocationSuggestion(
+-                    id = UUID.randomUUID().toString(),
++                    id = UUID.randomUUID().toString(),
+                     roleId = role.id,
+                     roleName = role.name,
+                     themeId = theme.id,
+                     themeTitle = theme.title,
+                     proposedGoal = desiredGoal,
+                     proposedTag = desiredTag,
+                     proposedPriority = desiredPriority,
+                     existingItemId = candidate.id,
+                     existingGoal = candidate.goal,
+-                    action = if (candidate.goal != desiredGoal || candidate.priority != desiredPriority || candidate.themeTag != desiredTag) AllocationAction.UPDATE else AllocationAction.UPDATE,
++                    action = AllocationAction.UPDATE,
+                 )
+             } else {
+                 GuidelineAllocationSuggestion(
+                     id = UUID.randomUUID().toString(),
+                     roleId = role.id,
+                     roleName = role.name,
+                     themeId = theme.id,
+                     themeTitle = theme.title,
+                     proposedGoal = desiredGoal,
+                     proposedTag = desiredTag,
+                     proposedPriority = desiredPriority,
+                     existingItemId = null,
+                     existingGoal = null,
+                     action = AllocationAction.INSERT,
+                 )
+             }
+ 
+             incrementalLoad[role.id] = incrementalLoad.getOrDefault(role.id, 0) + 1
+         }
+ 
+-        GuidelineAllocationResult(
+-            inserted = suggestions.count { it.existingItemId == null },
+-            updated = suggestions.count { it.existingItemId != null },
+-            alreadyAligned = existingByRole.values.sumOf { it.size },
+-            totalThemes = themes.size,
+-            rolesConsidered = roles.size,
+-        )
++        GuidelineAllocationDraft(
++            weekStart = weekStart,
++            suggestions = suggestions,
++            summary = GuidelineAllocationResult(
++                inserted = suggestions.count { it.action == AllocationAction.INSERT },
++                updated = suggestions.count { it.action == AllocationAction.UPDATE },
++                alreadyAligned = existingByRole.values.sumOf { it.size },
++                totalThemes = themes.size,
++                rolesConsidered = roles.size,
++            ),
++            missingThemes = false,
++            missingRoles = false,
++        )
+     }
++
++    suspend fun applyGuidelineAllocation(
++        weekStart: Long,
++        selections: List<GuidelineAllocationSuggestion>,
++    ): GuidelineAllocationResult = db.withTransaction {
++        var inserted = 0
++        var updated = 0
++        val now = System.currentTimeMillis()
++
++        selections.forEach { suggestion ->
++            when (suggestion.action) {
++                AllocationAction.INSERT -> {
++                    compassDao.upsert(
++                        CompassItemEntity(
++                            id = 0,
++                            weekStart = weekStart,
++                            roleId = suggestion.roleId,
++                            goal = suggestion.proposedGoal,
++                            themeTag = suggestion.proposedTag,
++                            priority = suggestion.proposedPriority,
++                            status = "open",
++                            valueId = null,
++                            updatedAt = now,
++                        )
++                    )
++                    inserted++
++                }
++
++                AllocationAction.UPDATE -> {
++                    val existingId = suggestion.existingItemId ?: return@forEach
++                    compassDao.upsert(
++                        CompassItemEntity(
++                            id = existingId,
++                            weekStart = weekStart,
++                            roleId = suggestion.roleId,
++                            goal = suggestion.proposedGoal,
++                            themeTag = suggestion.proposedTag,
++                            priority = suggestion.proposedPriority,
++                            status = "open",
++                            valueId = null,
++                            updatedAt = now,
++                        )
++                    )
++                    updated++
++                }
++            }
++        }
++
++        GuidelineAllocationResult(
++            inserted = inserted,
++            updated = updated,
++            alreadyAligned = 0,
++            totalThemes = 0,
++            rolesConsidered = 0,
++        )
++    }
+*** End Patch
