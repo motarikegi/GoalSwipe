@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Divider
 import androidx.compose.material3.FilterChip
@@ -59,7 +58,6 @@ fun WeeklyBoardScreen(
     onBack: (() -> Unit)? = null,
 ) {
     val roles by viewModel.roles.collectAsState(initial = emptyList())
-    val values by viewModel.repositoryValues().collectAsState(initial = emptyList())
     val context = LocalContext.current
     val weekStart = remember { weekStartMillis(context) }
     val monthStart = remember(weekStart) {
@@ -85,7 +83,6 @@ fun WeeklyBoardScreen(
 
     val weeklyGoals by viewModel.weeklyGoals(weekStart).collectAsState(initial = emptyList())
     val weeklyGoalById = remember(weeklyGoals) { weeklyGoals.associateBy { it.id } }
-    val valueNameById = remember(values) { values.associate { it.id to it.name } }
     val links by viewModel.weeklyGoalTaskLinks().collectAsState(initial = emptyList())
     val linkedTaskIdsByWeeklyGoal = remember(links) {
         links.groupBy { it.weeklyGoalId }
@@ -126,11 +123,6 @@ fun WeeklyBoardScreen(
                         "今週目標: ${weeklyGoals.size}件 / 役割: ${roles.size}件",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = { viewModel.syncCompassFromWeeklyGoals(weekStart) },
-                        enabled = weeklyGoals.isNotEmpty()
-                    ) { Text("最優先アクションへ同期") }
                 }
             }
 
@@ -183,7 +175,6 @@ fun WeeklyBoardScreen(
                                     val linkedTaskIds = linkedTaskIdsByWeeklyGoal[g.id].orEmpty()
                                     val linkedTasks = linkedTaskIds.mapNotNull { taskById[it] }
                                     val selectedCompass = compass.firstOrNull { it.roleId == role.id }
-                                    val linkedValue = g.valueId?.let { valueNameById[it] }
                                     val isSelected = when {
                                         selectedCompass?.sourceWeeklyGoalId != null -> selectedCompass.sourceWeeklyGoalId == g.id
                                         else -> selectedCompass?.goal == g.title
@@ -201,12 +192,6 @@ fun WeeklyBoardScreen(
                                             "  ↳ 紐づけタスク: ${linkedTasks.size}件",
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        if (!linkedValue.isNullOrBlank()) {
-                                            Text(
-                                                "  ↳ 価値観: $linkedValue",
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
                                         linkedTasks.take(2).forEach { task ->
                                             Text(
                                                 "     ・${task.title}",
@@ -238,7 +223,7 @@ fun WeeklyBoardScreen(
                                                 showEditor = true
                                             }) { Text("編集") }
 
-                                            val milestoneGoalId = linkedMilestone?.goalId ?: g.goalId
+                                            val milestoneGoalId = linkedMilestone?.goalId
                                             TextButton(
                                                 onClick = {
                                                     if (milestoneGoalId != null) {
@@ -247,7 +232,7 @@ fun WeeklyBoardScreen(
                                                             goalId = milestoneGoalId,
                                                             title = g.title,
                                                             note = "今週目標から起票",
-                                                            dueDate = null,
+                                                            dueDate = linkedMilestone?.dueDate,
                                                             urgency = 1,
                                                             importance = 2,
                                                             estimateMin = 60,
@@ -281,20 +266,19 @@ fun WeeklyBoardScreen(
             .map { it.id to it.title }
         WeeklyGoalEditorDialog(
             goals = roleScopedMilestones,
-            values = values.map { it.id to it.name },
             initialGoal = editingGoal,
             onDismiss = {
                 showEditor = false
                 editingGoal = null
             },
-            onConfirm = { title, goalId, valueId, priority ->
+            onConfirm = { title, goalId, priority ->
                 if (title.isNotBlank()) {
                     viewModel.upsertWeeklyGoal(
                         weeklyGoalId = editingGoal?.id,
                         weekStart = weekStart,
                         roleId = editingRoleId!!,
                         goalId = goalId,
-                        valueId = valueId,
+                        valueId = null,
                         title = title.trim(),
                         notes = null,
                         priority = priority,
@@ -345,24 +329,17 @@ private fun CardSection(content: @Composable () -> Unit) {
 @Composable
 private fun WeeklyGoalEditorDialog(
     goals: List<Pair<Long, String>>,
-    values: List<Pair<Long, String>>,
     initialGoal: WeeklyGoalEntity? = null,
     onDismiss: () -> Unit,
-    onConfirm: (String, Long?, Long?, Int) -> Unit,
+    onConfirm: (String, Long?, Int) -> Unit,
 ) {
     val initialGoalIndex = remember(initialGoal?.id, goals) {
         initialGoal?.goalId?.let { gid ->
             goals.indexOfFirst { it.first == gid }.takeIf { it >= 0 }
         } ?: -1
     }
-    val initialValueIndex = remember(initialGoal?.id, values) {
-        initialGoal?.valueId?.let { vid ->
-            values.indexOfFirst { it.first == vid }.takeIf { it >= 0 }
-        } ?: -1
-    }
     var title by remember(initialGoal?.id) { mutableStateOf(initialGoal?.title.orEmpty()) }
     var selectedGoalIndex by remember(initialGoal?.id, goals) { mutableStateOf(initialGoalIndex) }
-    var selectedValueIndex by remember(initialGoal?.id, values) { mutableStateOf(initialValueIndex) }
     var priority by remember(initialGoal?.id) { mutableStateOf(initialGoal?.priority ?: 1) }
 
     AlertDialog(
@@ -395,29 +372,6 @@ private fun WeeklyGoalEditorDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("価値観（任意）")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    FilterChip(
-                        selected = selectedValueIndex == -1,
-                        onClick = { selectedValueIndex = -1 },
-                        label = { Text("なし") },
-                        modifier = Modifier.padding(end = 6.dp)
-                    )
-                    values.forEachIndexed { index, pair ->
-                        FilterChip(
-                            selected = selectedValueIndex == index,
-                            onClick = { selectedValueIndex = index },
-                            label = { Text(pair.second) },
-                            modifier = Modifier.padding(end = 6.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
                 Text("優先度")
                 Row {
                     (1..3).forEach { p ->
@@ -436,7 +390,6 @@ private fun WeeklyGoalEditorDialog(
                     onConfirm(
                         title,
                         goals.getOrNull(selectedGoalIndex)?.first,
-                        values.getOrNull(selectedValueIndex)?.first,
                         priority
                     )
                 },

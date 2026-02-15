@@ -56,7 +56,7 @@ fun OnboardingFlow(
 @Composable private fun HelpDialog(onDismiss: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text("ヒント") },
-        text = { Column { Text("・価値観→指針→ロール→日次の順に設定") ; Text("・ロール最優先を日次へ配分→時間ブロック") } },
+        text = { Column { Text("・価値観→指針→ロール→日次の順に設定") ; Text("・ロール最優先を日次へ配分→実施時間") } },
         confirmButton = { TextButton(onClick = onDismiss) { Text("閉じる") } }
     )
 }
@@ -114,9 +114,9 @@ fun OnboardingFlow(
         Column(Modifier.padding(12.dp)) {
             Text("日次タスク", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            Text("今日の予定に落とし込み、時間ブロックで守る", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("今日の予定に落とし込み、実施時間で守る", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
-            ContextHelpChip("時間ブロックのコツ", onHelp)
+            ContextHelpChip("実施時間のコツ", onHelp)
         }
     }
 }

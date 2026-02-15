@@ -2,6 +2,8 @@
 
 package com.motarikegi.goalswipe.ui
 
+import android.app.TimePickerDialog
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +27,7 @@ import java.util.Calendar
 import java.text.SimpleDateFormat
 import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
+import com.motarikegi.goalswipe.data.entity.TaskEntity
 import com.motarikegi.goalswipe.data.pref.UserPrefs
 
 @Composable
@@ -32,7 +35,6 @@ fun DailyScreen(
     viewModel: TaskViewModel,
     modifier: Modifier = Modifier,
     onNavigateRoles: (() -> Unit)? = null,
-    onNavigateValues: (() -> Unit)? = null,
     onNavigateWeekly: (() -> Unit)? = null,
     onNavigateMonthly: (() -> Unit)? = null,
 ) {
@@ -71,6 +73,20 @@ fun DailyScreen(
     var showCompletedHistory by remember { mutableStateOf(false) }
     var lastDelegateName by rememberSaveable { mutableStateOf("") }
 
+    val openTimeSetting = { task: TaskEntity ->
+        val defaultStart = task.start ?: (todayStartMillis() + 9 * 60 * 60 * 1000)
+        val defaultEnd = task.end ?: (defaultStart + ((task.estimateMin ?: 60) * 60 * 1000))
+        showTimePickerDialog(context, defaultStart) { start ->
+            val endInitial = if (defaultEnd > start) defaultEnd else start + 60 * 60 * 1000
+            showTimePickerDialog(context, endInitial) { pickedEnd ->
+                val end = if (pickedEnd > start) pickedEnd else start + 60 * 60 * 1000
+                viewModel.blockTask(task.id, start, end)
+                val label = formatTimeRange(start, end) ?: "設定済み"
+                Toast.makeText(context, "実施時間を設定しました: $label", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         LaunchedEffect(Unit) {
             if (!UserPrefs.isHelpDailyV1Seen(context)) {
@@ -104,7 +120,7 @@ fun DailyScreen(
                     Spacer(Modifier.height(6.dp))
                     Text("・左スワイプ: 完了  右スワイプ: 進行中", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("・A/B/Cをタップで優先度切替", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("・➞ 繰越、✕ 削除、@ 委任、□ ブロック", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("・➞ 繰越、✕ 削除、@ 委任、□ 実施時間", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -144,6 +160,12 @@ fun DailyScreen(
                                         if (!linkedWeeklyGoal.isNullOrBlank()) {
                                             Text("今週目標: $linkedWeeklyGoal", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
+                                        if (t.timeBlock) {
+                                            val block = formatTimeRange(t.start, t.end)
+                                            if (block != null) {
+                                                Text("実施時間: $block", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             AbcChip(selected = t.abc)
                                             Spacer(Modifier.width(12.dp))
@@ -175,11 +197,7 @@ fun DailyScreen(
                                                     Spacer(Modifier.width(6.dp))
                                                 }
                                                 if (cls.timeBlockSuggested) {
-                                                    SuggestionChip(onClick = {
-                                                        val start = todayStartMillis() + 9 * 60 * 60 * 1000
-                                                        val end = start + ((t.estimateMin ?: 60) * 60 * 1000)
-                                                        viewModel.blockTask(t.id, start, end)
-                                                    }, label = { Text("□ ブロック") })
+                                                    SuggestionChip(onClick = { openTimeSetting(t) }, label = { Text("□ 実施時間") })
                                                 }
                                             }
                                         }
@@ -187,11 +205,7 @@ fun DailyScreen(
                                             TextButton(onClick = { viewModel.forwardTask(t.id, 1) }) { Text("➞ 繰越") }
                                             TextButton(onClick = { viewModel.setTaskStatus(t.id, "deleted") }) { Text("✕ 削除") }
                                             DelegateButton { name -> lastDelegateName = name; viewModel.delegateTask(t.id, name) }
-                                            TextButton(onClick = {
-                                                val start = todayStartMillis() + 9 * 60 * 60 * 1000 // 09:00
-                                                val end = start + 60 * 60 * 1000 // +1h
-                                                viewModel.blockTask(t.id, start, end)
-                                            }) { Text("□ 時間ブロック") }
+                                            TextButton(onClick = { openTimeSetting(t) }) { Text("□ 実施時間を設定") }
                                         }
                                     }
                                 },
@@ -237,7 +251,7 @@ fun DailyScreen(
                 Column {
                     Text("・タスク: 左→右で進行中、右→左で完了")
                     Text("・ABC: チップをタップで優先度切替、↑↓で順番調整")
-                    Text("・行ボタン: ➞繰越 / ✕削除 / @委任 / □時間ブロック")
+                    Text("・行ボタン: ➞繰越 / ✕削除 / @委任 / □実施時間")
                     Text("・週の情報は Home に集約しています")
                 }
             },
@@ -763,5 +777,37 @@ private fun formatDate(millis: Long?): String? {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         sdf.format(java.util.Date(millis))
     } catch (_: Throwable) { null }
+}
+
+private fun formatTimeRange(start: Long?, end: Long?): String? {
+    if (start == null || end == null || end <= start) return null
+    return try {
+        val sdf = SimpleDateFormat("HH:mm", Locale.getDefault())
+        "${sdf.format(java.util.Date(start))}-${sdf.format(java.util.Date(end))}"
+    } catch (_: Throwable) { null }
+}
+
+private fun showTimePickerDialog(
+    context: android.content.Context,
+    initialMillis: Long,
+    onSelected: (Long) -> Unit,
+) {
+    val cal = Calendar.getInstance().apply { timeInMillis = initialMillis }
+    TimePickerDialog(
+        context,
+        { _, hourOfDay, minute ->
+            val selected = Calendar.getInstance().apply {
+                timeInMillis = initialMillis
+                set(Calendar.HOUR_OF_DAY, hourOfDay)
+                set(Calendar.MINUTE, minute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            onSelected(selected)
+        },
+        cal.get(Calendar.HOUR_OF_DAY),
+        cal.get(Calendar.MINUTE),
+        true
+    ).show()
 }
 

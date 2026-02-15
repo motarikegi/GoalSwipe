@@ -274,16 +274,6 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 
-    fun syncCompassFromWeeklyGoals(weekStart: Long) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                repository.syncCompassFromWeeklyGoals(weekStart)
-            } catch (t: Throwable) {
-                Log.e("GoalSwipe", "VM syncCompassFromWeeklyGoals failed", t)
-            }
-        }
-    }
-
     // summarizeFromCompass removed: feature deprecated/removed
 
     fun ensureWeeklyGuideline(weekStart: Long) {
@@ -339,6 +329,24 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     // Milestones
     fun addMilestone(planId: Long, title: String, dueDate: Long?, goalId: Long?, roleId: Long?) {
         viewModelScope.launch { repository.upsertMilestone(planId, title, dueDate, goalId, roleId) }
+    }
+    fun updateMilestone(milestone: MonthlyMilestoneEntity, title: String, dueDate: Long?, roleId: Long?) {
+        viewModelScope.launch {
+            repository.upsertMilestone(
+                milestoneId = milestone.id,
+                planId = milestone.monthlyPlanId,
+                title = title,
+                dueDate = dueDate,
+                goalId = milestone.goalId,
+                roleId = roleId,
+            )
+        }
+    }
+    fun archiveMilestone(milestone: MonthlyMilestoneEntity, archived: Boolean = true) {
+        viewModelScope.launch { repository.archiveMilestone(milestone, archived) }
+    }
+    fun deleteMilestone(milestone: MonthlyMilestoneEntity) {
+        viewModelScope.launch { repository.deleteMilestoneCascade(milestone) }
     }
 
     suspend fun ensureMonthlyPlan(monthStart: Long): Long = repository.ensureMonthlyPlan(monthStart)

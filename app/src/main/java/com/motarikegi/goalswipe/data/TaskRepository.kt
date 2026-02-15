@@ -64,6 +64,7 @@ class TaskRepository(private val db: AppDatabase) {
     private val milestoneDao: MonthlyMilestoneDao = db.monthlyMilestoneDao()
     private val monthlyPlanDao: MonthlyPlanDao = db.monthlyPlanDao()
     private val weeklyGoalTaskXrefDao: WeeklyGoalTaskXrefDao = db.weeklyGoalTaskXrefDao()
+    private fun activeGoalIdsFlow(): Flow<Set<Long>> = goalDao.observeAll().map { goals -> goals.map { it.id }.toSet() }
 
     // Goals
     fun observeGoals(): Flow<List<GoalEntity>> = goalDao.observeAll()
@@ -73,9 +74,15 @@ class TaskRepository(private val db: AppDatabase) {
     suspend fun archiveGoal(id: Long, archived: Boolean) = goalDao.setArchived(id, archived)
 
     // Tasks
-    fun observePendingTasks(): Flow<List<TaskEntity>> = taskDao.observePending()
+    fun observePendingTasks(): Flow<List<TaskEntity>> =
+        kotlinx.coroutines.flow.combine(taskDao.observePending(), activeGoalIdsFlow()) { tasks, activeGoalIds ->
+            tasks.filter { it.goalId in activeGoalIds }
+        }
     fun observeTasksForGoal(goalId: Long): Flow<List<TaskEntity>> = taskDao.observeForGoal(goalId)
-    fun observeCompletedTasks(): Flow<List<TaskEntity>> = taskDao.observeCompleted()
+    fun observeCompletedTasks(): Flow<List<TaskEntity>> =
+        kotlinx.coroutines.flow.combine(taskDao.observeCompleted(), activeGoalIdsFlow()) { tasks, activeGoalIds ->
+            tasks.filter { it.goalId in activeGoalIds }
+        }
     suspend fun upsertTask(task: TaskEntity): Long = taskDao.upsert(task)
     suspend fun upsertTaskClassified(task: TaskEntity): Long {
         val dueAt = task.dueDate?.let { Instant.ofEpochMilli(it) }
@@ -275,7 +282,10 @@ class TaskRepository(private val db: AppDatabase) {
     suspend fun deleteMission(entity: MissionEntity) = missionDao.delete(entity)
 
     // Weekly goals
-    fun observeWeeklyGoals(weekStart: Long): Flow<List<WeeklyGoalEntity>> = weeklyGoalDao.observeByWeek(weekStart)
+    fun observeWeeklyGoals(weekStart: Long): Flow<List<WeeklyGoalEntity>> =
+        kotlinx.coroutines.flow.combine(weeklyGoalDao.observeByWeek(weekStart), activeGoalIdsFlow()) { goals, activeGoalIds ->
+            goals.filter { it.goalId == null || it.goalId in activeGoalIds }
+        }
     fun observeWeeklyGoalTaskLinks(): Flow<List<WeeklyGoalTaskXrefEntity>> = weeklyGoalTaskXrefDao.observeAll()
     suspend fun setWeeklyGoalTasks(weeklyGoalId: Long, taskIds: List<Long>) {
         val uniqueTaskIds = taskIds.distinct()
@@ -307,9 +317,14 @@ class TaskRepository(private val db: AppDatabase) {
         estimateMin: Int? = 60,
         xp: Int = 10,
     ): Long = db.withTransaction {
+        val resolvedGoalId = when {
+            goalDao.getById(goalId) != null -> goalId
+            else -> milestoneDao.findGoalIdByMilestoneId(goalId)
+        } ?: throw IllegalArgumentException("No linked goal found for id=$goalId when creating task for weeklyGoalId=$weeklyGoalId")
+
         val taskId = upsertTaskClassified(
             TaskEntity(
-                goalId = goalId,
+                goalId = resolvedGoalId,
                 title = title,
                 note = note,
                 dueDate = dueDate,
@@ -520,51 +535,6 @@ class TaskRepository(private val db: AppDatabase) {
         )
     }
 
-    suspend fun syncCompassFromWeeklyGoals(weekStart: Long) = db.withTransaction {
-        val weeklyGoals = weeklyGoalDao.listByWeek(weekStart)
-        val bestGoalByRole = weeklyGoals
-            .sortedWith(compareBy<WeeklyGoalEntity> { it.roleId }.thenBy { it.priority }.thenBy { it.id })
-            .groupBy { it.roleId }
-            .mapValues { (_, list) -> list.first() }
-        val validGoalIds = weeklyGoals.map { it.id }.toSet()
-        val weeklyGoalById = weeklyGoals.associateBy { it.id }
-        val now = System.currentTimeMillis()
-
-        bestGoalByRole.forEach { (roleId, goal) ->
-            compassDao.deleteByWeekAndRole(weekStart, roleId)
-            compassDao.upsert(
-                CompassItemEntity(
-                    weekStart = weekStart,
-                    roleId = roleId,
-                    goal = goal.title,
-                    themeTag = "weekly_goal",
-                    priority = 1,
-                    status = "open",
-                    valueId = goal.valueId,
-                    sourceWeeklyGoalId = goal.id,
-                    updatedAt = now,
-                )
-            )
-        }
-
-        // 参照先の今週目標が消えたリンクは、手入力扱いに戻してリンクだけ外す
-        compassDao.listByWeek(weekStart)
-            .filter { item ->
-                val sourceId = item.sourceWeeklyGoalId ?: return@filter false
-                val source = weeklyGoalById[sourceId]
-                source == null || sourceId !in validGoalIds || source.roleId != item.roleId
-            }
-            .forEach { orphan ->
-                compassDao.upsert(
-                    orphan.copy(
-                        sourceWeeklyGoalId = null,
-                        themeTag = if (orphan.themeTag == "weekly_goal") null else orphan.themeTag,
-                        updatedAt = now,
-                    )
-                )
-            }
-    }
-
     private fun pickExistingCandidate(
         desiredGoal: String,
         desiredTag: String?,
@@ -660,7 +630,7 @@ class TaskRepository(private val db: AppDatabase) {
     fun observeMonthlyMaster(monthStart: Long): Flow<List<TaskEntity>> {
         val cal = java.util.Calendar.getInstance().apply { timeInMillis = monthStart; add(java.util.Calendar.MONTH, 1) }
         val monthEnd = cal.timeInMillis
-        return taskDao.observePending().map { list ->
+        return observePendingTasks().map { list ->
             list.filter { t ->
                 val due = t.dueDate
                 (due != null && due >= monthStart && due < monthEnd) || (due == null && t.importance >= 2)
@@ -676,15 +646,24 @@ class TaskRepository(private val db: AppDatabase) {
         dueDate: Long?,
         goalId: Long?,
         roleId: Long?,
+        milestoneId: Long? = null,
     ): Long = db.withTransaction {
-        val linkedGoalId = goalId ?: goalDao.upsert(
-            GoalEntity(
-                title = title,
-                targetDate = dueDate,
-            )
-        )
+        val linkedGoalId = when (goalId) {
+            null -> goalDao.upsert(GoalEntity(title = title, targetDate = dueDate))
+            else -> {
+                val linked = goalDao.getById(goalId)
+                if (linked != null) {
+                    // Use UPDATE (not REPLACE) so child tasks are not cascade-deleted.
+                    goalDao.update(linked.copy(title = title, targetDate = dueDate))
+                    goalId
+                } else {
+                    goalDao.upsert(GoalEntity(title = title, targetDate = dueDate))
+                }
+            }
+        }
         milestoneDao.upsert(
             MonthlyMilestoneEntity(
+                id = milestoneId ?: 0L,
                 monthlyPlanId = planId,
                 goalId = linkedGoalId,
                 roleId = roleId,
@@ -694,6 +673,20 @@ class TaskRepository(private val db: AppDatabase) {
         )
     }
     suspend fun deleteMilestone(entity: MonthlyMilestoneEntity) = milestoneDao.delete(entity)
+    suspend fun archiveMilestone(entity: MonthlyMilestoneEntity, archived: Boolean = true) = db.withTransaction {
+        entity.goalId?.let { goalId ->
+            goalDao.setArchived(goalId, archived)
+        }
+    }
+    suspend fun deleteMilestoneCascade(entity: MonthlyMilestoneEntity) = db.withTransaction {
+        milestoneDao.delete(entity)
+        entity.goalId?.let { goalId ->
+            weeklyGoalDao.deleteByGoalId(goalId)
+            goalDao.getById(goalId)?.let { linkedGoal ->
+                goalDao.delete(linkedGoal)
+            }
+        }
+    }
 
     suspend fun ensureMonthlyPlan(monthStart: Long): Long {
         val existing = monthlyPlanDao.getByMonth(monthStart)
