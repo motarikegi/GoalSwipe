@@ -1,3 +1,5 @@
+@file:Suppress("unused")
+
 package com.motarikegi.goalswipe.policy
 
 /**
