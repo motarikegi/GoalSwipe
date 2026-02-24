@@ -1,3 +1,5 @@
+@file:Suppress("unused", "RedundantQualifierName", "RemoveRedundantQualifierName")
+
 package com.motarikegi.goalswipe.data
 
 import androidx.room.withTransaction
@@ -34,11 +36,7 @@ import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.MonthlyPlanEntity
 import com.motarikegi.goalswipe.data.entity.RoleValueXrefEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGoalTaskXrefEntity
-import com.motarikegi.goalswipe.data.model.AllocationAction
-import com.motarikegi.goalswipe.data.model.GuidelineAllocationApplyItem
-import com.motarikegi.goalswipe.data.model.GuidelineAllocationDraft
 import com.motarikegi.goalswipe.data.model.GuidelineAllocationResult
-import com.motarikegi.goalswipe.data.model.GuidelineAllocationSuggestion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
@@ -261,10 +259,6 @@ class TaskRepository(private val db: AppDatabase) {
 
     suspend fun blockTask(taskId: Long, startAt: Long, endAt: Long) {
         taskDao.setTimeBlock(taskId, startAt, endAt, System.currentTimeMillis())
-    }
-
-    suspend fun delegateTask(taskId: Long, to: String) {
-        taskDao.delegateTo(taskId, to, System.currentTimeMillis())
     }
 
     // Values
@@ -604,7 +598,7 @@ class TaskRepository(private val db: AppDatabase) {
         return if (base.contains(role.name, ignoreCase = true)) base else "${role.name}: $base"
     }
 
-    private fun chooseThemeTag(theme: WeeklyThemeEntity, role: RoleEntity): String? {
+    private fun chooseThemeTag(theme: WeeklyThemeEntity, role: RoleEntity): String {
         val explicit = theme.tagsCsv?.trim()
         if (!explicit.isNullOrEmpty()) return explicit
         return role.name
@@ -696,9 +690,8 @@ class TaskRepository(private val db: AppDatabase) {
     // Breadcrumb helper (Task -> Goal -> Mission -> Value)
     data class Breadcrumb(val goalTitle: String?, val missionTitle: String?, val valueName: String?)
     suspend fun breadcrumbForTask(task: TaskEntity): Breadcrumb {
-        val goal = task.goalId?.let { goalDao.getById(it) }
+        val goal = goalDao.getById(task.goalId)
         val mission = goal?.missionId?.let { missionDao.getById(it) }
-        val value = mission?.valueId?.let { valueDao.observeAll() } // not available sync
         // Best-effort: value name omitted in this sync path; UI can join via cached lists
         return Breadcrumb(goal?.title, mission?.title, null)
     }

@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import java.time.Instant
 
+@Suppress("unused")
 class AbcClassifierV2Test : StringSpec({
 
     "Q1: imminent boundary promotes to A1 (due <= max(24h, est*1.2))" {
@@ -34,9 +35,10 @@ class AbcClassifierV2Test : StringSpec({
         abc shouldBe ABC.B
     }
 
-    "Q3: delegate suggested when urgent but not important" {
+    "Q3: urgent but not important stays C" {
         val adv = AbcClassifierV2.advise(urgency = 2, importance = 0, dueAt = null, estimateMin = 15, roleWeight = 1.0)
-        adv.delegateSuggested shouldBe true
+        adv.timeBlockSuggested shouldBe false
+        adv.deleteSuggested shouldBe false
         val (abc, _) = AbcClassifierV2.classify(2,0,null,15,1.0)
         abc shouldBe ABC.C
     }
@@ -65,4 +67,3 @@ class AbcClassifierV2Test : StringSpec({
         abc2 shouldBe ABC.C
     }
 })
-

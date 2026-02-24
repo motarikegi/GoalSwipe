@@ -12,7 +12,6 @@ object PriorityClassifier {
     data class Result(
         val abc: Char, // 'A' | 'B' | 'C'
         val rank: Int, // 1..3
-        val delegateSuggested: Boolean,
         val deleteSuggested: Boolean,
         val timeBlockSuggested: Boolean,
         val imminent: Boolean,
@@ -76,18 +75,15 @@ object PriorityClassifier {
             else -> 3
         }
 
-        val delegateSuggested = isQ3
         val deleteSuggested = !isQ1 && !isQ2 && !isQ3 // Q4
         val timeBlockSuggested = isQ2
 
         return Result(
             abc = letter,
             rank = rank,
-            delegateSuggested = delegateSuggested,
             deleteSuggested = deleteSuggested,
             timeBlockSuggested = timeBlockSuggested,
             imminent = imminent,
         )
     }
 }
-

@@ -1,3 +1,5 @@
+@file:Suppress("unused", "RedundantQualifierName", "RemoveRedundantQualifierName")
+
 package com.motarikegi.goalswipe.ui.viewmodel
 
 import android.content.Context
@@ -356,10 +358,6 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
 
     fun monthlyMaster(monthStart: Long): kotlinx.coroutines.flow.Flow<List<TaskEntity>> =
         repository.observeMonthlyMaster(monthStart)
-
-    fun delegateTask(taskId: Long, to: String) {
-        viewModelScope.launch { repository.delegateTask(taskId, to) }
-    }
 
     fun completeTask(taskId: Long) {
         viewModelScope.launch { repository.completeTask(taskId) }

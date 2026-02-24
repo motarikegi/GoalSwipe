@@ -52,7 +52,7 @@ data class TaskEntity(
     @ColumnInfo(name = "order_index")
     val order: Int = 0, // A1, A2 ... の番号付け用
     @ColumnInfo(name = "status")
-    val status: String = "open", // open/inprogress/forwarded/delegated/deleted
+    val status: String = "open", // open/inprogress/forwarded/deleted
     @ColumnInfo(name = "start_at")
     val start: Long? = null,
     @ColumnInfo(name = "end_at")

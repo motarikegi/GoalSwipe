@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
-import androidx.compose.material3.Divider
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -214,7 +214,7 @@ fun MonthlyScreen(
                                     )
                                 },
                             )
-                            Divider()
+                            HorizontalDivider()
                         }
                     }
                 }
@@ -245,7 +245,6 @@ private fun taskStatusLabel(task: TaskEntity): String {
     if (task.isCompleted) return "完了"
     return when (task.status) {
         "inprogress" -> "進行中"
-        "delegated" -> "委任"
         "forwarded" -> "繰越"
         else -> "未完了"
     }

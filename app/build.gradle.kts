@@ -3,9 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.kapt)
+    alias(libs.plugins.ksp)
 }
 
 extensions.configure<ApplicationExtension>("android") {
@@ -39,6 +38,7 @@ extensions.configure<ApplicationExtension>("android") {
     }
     buildFeatures {
         compose = true
+        resValues = true
     }
 }
 
@@ -60,11 +60,11 @@ dependencies {
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
-    implementation("androidx.compose.material:material-icons-extended")
+    implementation(libs.androidxComposeMaterialIconsExtended)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.work.runtime.ktx)
-    implementation("androidx.tracing:tracing:1.2.0")
+    implementation(libs.androidxTracing)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -78,28 +78,28 @@ dependencies {
     // Room (KAPT)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    kapt(libs.androidx.room.compiler)
-    testImplementation("androidx.room:room-testing:2.6.1")
-    androidTestImplementation("androidx.room:room-testing:2.6.1")
+    add("ksp", libs.androidx.room.compiler)
+    add("kspTest", libs.androidx.room.compiler)
+    add("kspAndroidTest", libs.androidx.room.compiler)
+    testImplementation(libs.androidxRoomTesting)
+    androidTestImplementation(libs.androidxRoomTesting)
 
     // Core library desugaring for java.time on API < 26
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+    coreLibraryDesugaring(libs.desugarJdkLibs)
 
     // Kotest (unit tests with JUnit5 engine)
-    testImplementation("io.kotest:kotest-runner-junit5:5.9.1")
-    testImplementation("io.kotest:kotest-assertions-core:5.9.1")
+    testImplementation(libs.kotestRunnerJunit5)
+    testImplementation(libs.kotestAssertionsCore)
 
     // Robolectric (unit-style Android E2E skeleton)
-    testImplementation("org.robolectric:robolectric:4.11.1")
-    testImplementation("androidx.test:core:1.5.0")
+    testImplementation(libs.robolectricLib)
+    testImplementation(libs.androidxTestCoreLib)
 }
 
-// Room schema export for KAPT
-kapt {
-    arguments {
-        arg("room.schemaLocation", "$projectDir/schemas")
-        arg("room.incremental", "true")
-    }
+// Room schema export for KSP
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.incremental", "true")
 }
 
 tasks.withType<Test> {

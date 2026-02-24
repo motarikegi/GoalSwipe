@@ -50,15 +50,6 @@ class TaskRepositoryTest {
     }
 
     @Test
-    fun delegateTask_sets_status_and_delegatee() = runBlocking {
-        val id = db.taskDao().upsert(TaskEntity(goalId = goalId, title = "Del"))
-        repo.delegateTask(id, to = "Alice")
-        val after = db.taskDao().getById(id)!!
-        assertEquals("delegated", after.status)
-        assertEquals("Alice", after.delegatedTo)
-    }
-
-    @Test
     fun blockTask_sets_time_block_range() = runBlocking {
         val id = db.taskDao().upsert(TaskEntity(goalId = goalId, title = "Block"))
         val start = todayStartMillis() + 9 * 60 * 60 * 1000
@@ -114,4 +105,3 @@ class TaskRepositoryTest {
         return cal.timeInMillis
     }
 }
-

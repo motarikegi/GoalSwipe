@@ -1,4 +1,15 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
+@file:Suppress(
+    "unused",
+    "UNUSED_PARAMETER",
+    "UNUSED_VARIABLE",
+    "UNUSED_VALUE",
+    "UnusedAssignment",
+    "AssignedValueIsNeverRead",
+    "DEPRECATION",
+    "RedundantQualifierName",
+    "RemoveRedundantQualifierName",
+)
 
 package com.motarikegi.goalswipe.ui
 
@@ -15,7 +26,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,8 +81,6 @@ fun DailyScreen(
     var autoOpenedHelp by remember { mutableStateOf(false) }
     var showAddTask by remember { mutableStateOf(false) }
     var showCompletedHistory by remember { mutableStateOf(false) }
-    var lastDelegateName by rememberSaveable { mutableStateOf("") }
-
     val openTimeSetting = { task: TaskEntity ->
         val defaultStart = task.start ?: (todayStartMillis() + 9 * 60 * 60 * 1000)
         val defaultEnd = task.end ?: (defaultStart + ((task.estimateMin ?: 60) * 60 * 1000))
@@ -111,7 +119,7 @@ fun DailyScreen(
             TextButton(onClick = { showCompletedHistory = true }) { Text("履歴") }
             TextButton(onClick = { showHelp = true }) { Text("ヘルプ") }
         }
-        Divider()
+        HorizontalDivider()
         Text("今日のタスク (ABC優先)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp))
         if (todayTasks.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -120,7 +128,7 @@ fun DailyScreen(
                     Spacer(Modifier.height(6.dp))
                     Text("・左スワイプ: 完了  右スワイプ: 進行中", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("・A/B/Cをタップで優先度切替", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("・➞ 繰越、✕ 削除、@ 委任、□ 実施時間", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("・➞ 繰越、✕ 削除、□ 実施時間", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -128,6 +136,7 @@ fun DailyScreen(
                 items(todayTasks, key = { it.id }) { t ->
                     val goalTitle = goals.firstOrNull { it.id == t.goalId }?.title ?: "未設定ゴール"
                     val linkedWeeklyGoal = weeklyGoalTitleByTaskId[t.id]
+                    @Suppress("DEPRECATION")
                     val dismissState = rememberSwipeToDismissBoxState(
                         positionalThreshold = { it * 0.3f },
                         confirmValueChange = { value ->
@@ -181,17 +190,6 @@ fun DailyScreen(
                                                 roleWeight = 1.0,
                                             )
                                             Row(modifier = Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                if (cls.delegateSuggested) {
-                                                    SuggestionChip(onClick = {
-                                                        if (lastDelegateName.isNotBlank()) {
-                                                            viewModel.delegateTask(t.id, lastDelegateName)
-                                                        } else {
-                                                            // open dialog via button fallback
-                                                            // no-op here; users can tap @委任 ボタン
-                                                        }
-                                                    }, label = { Text("G 委任") })
-                                                    Spacer(Modifier.width(6.dp))
-                                                }
                                                 if (cls.deleteSuggested) {
                                                     SuggestionChip(onClick = { viewModel.setTaskStatus(t.id, "deleted") }, label = { Text("✕ 削除") })
                                                     Spacer(Modifier.width(6.dp))
@@ -204,7 +202,6 @@ fun DailyScreen(
                                         Row(modifier = Modifier.padding(top = 4.dp)) {
                                             TextButton(onClick = { viewModel.forwardTask(t.id, 1) }) { Text("➞ 繰越") }
                                             TextButton(onClick = { viewModel.setTaskStatus(t.id, "deleted") }) { Text("✕ 削除") }
-                                            DelegateButton { name -> lastDelegateName = name; viewModel.delegateTask(t.id, name) }
                                             TextButton(onClick = { openTimeSetting(t) }) { Text("□ 実施時間を設定") }
                                         }
                                     }
@@ -251,7 +248,7 @@ fun DailyScreen(
                 Column {
                     Text("・タスク: 左→右で進行中、右→左で完了")
                     Text("・ABC: チップをタップで優先度切替、↑↓で順番調整")
-                    Text("・行ボタン: ➞繰越 / ✕削除 / @委任 / □実施時間")
+                    Text("・行ボタン: ➞繰越 / ✕削除 / □実施時間")
                     Text("・週の情報は Home に集約しています")
                 }
             },
@@ -317,24 +314,6 @@ private fun OrderButtons(onUp: () -> Unit, onDown: () -> Unit) {
 }
 
 @Composable
-private fun DelegateButton(onDelegate: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
-    TextButton(onClick = { open = true }) { Text("@ 委任") }
-    if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text("委任先") },
-            text = { TextField(value = name, onValueChange = { name = it }, label = { Text("相手名またはメール") }) },
-            confirmButton = {
-                TextButton(onClick = { if (name.isNotBlank()) { onDelegate(name.trim()); open = false } }, enabled = name.isNotBlank()) { Text("送信") }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("キャンセル") } }
-        )
-    }
-}
-
-@Composable
 private fun AddTaskQuickDialog(
     goals: List<Pair<Long, String>>,
     onDismiss: () -> Unit,
@@ -359,7 +338,7 @@ private fun AddTaskQuickDialog(
             } else {
                 Column {
                     Text("ゴールを選択")
-                    goals.forEachIndexed { index, (id, name) ->
+                    goals.forEachIndexed { index, (_, name) ->
                         Row(modifier = Modifier.fillMaxWidth().clickable { selectedGoalIndex = index }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = selectedGoalIndex == index, onClick = { selectedGoalIndex = index })
                             Text(name, modifier = Modifier.padding(start = 8.dp))

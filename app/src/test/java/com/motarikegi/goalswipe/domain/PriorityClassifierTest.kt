@@ -9,7 +9,6 @@ import java.time.temporal.ChronoUnit
 class PriorityClassifierTest {
     @Test
     fun basicQuadrants() {
-        val now = Instant.now()
         val a = PriorityClassifier.classify(2, 2, null, null)
         assertEquals('A', a.abc)
         assertEquals(1, a.rank)
@@ -17,9 +16,8 @@ class PriorityClassifierTest {
         val b = PriorityClassifier.classify(0, 2, null, null)
         assertEquals('B', b.abc)
 
-        val cDelegate = PriorityClassifier.classify(2, 0, null, null)
-        assertEquals('C', cDelegate.abc)
-        assertTrue(cDelegate.delegateSuggested)
+        val cQ3 = PriorityClassifier.classify(2, 0, null, null)
+        assertEquals('C', cQ3.abc)
 
         val cDelete = PriorityClassifier.classify(0, 0, null, null)
         assertEquals('C', cDelete.abc)
@@ -78,4 +76,3 @@ class PriorityClassifierTest {
         assertEquals(3, c3.rank)
     }
 }
-

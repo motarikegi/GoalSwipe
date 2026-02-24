@@ -60,9 +60,6 @@ interface TaskDao {
     @Query("UPDATE tasks SET start_at = :startAt, end_at = :endAt, time_block = 1, updated_at = :now WHERE id = :id")
     suspend fun setTimeBlock(id: Long, startAt: Long, endAt: Long, now: Long): Int
 
-    @Query("UPDATE tasks SET delegated_to = :to, status = 'delegated', updated_at = :now WHERE id = :id")
-    suspend fun delegateTo(id: Long, to: String, now: Long): Int
-
     // Weekly Q2 ratio (completed within [start,end))
     @Query("SELECT COUNT(*) FROM tasks WHERE is_completed = 1 AND completed_at >= :start AND completed_at < :end")
     fun observeCompletedCountBetween(start: Long, end: Long): Flow<Int>

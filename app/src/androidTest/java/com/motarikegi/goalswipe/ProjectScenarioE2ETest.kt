@@ -39,10 +39,10 @@ class ProjectScenarioE2ETest {
     @Test
     fun project_success_30_tasks_flow() = runBlocking {
         // 1) Seed roles for a project team
-        val rolePM = db.roleDao().upsert(RoleEntity(name = "PM"))
-        val roleENG = db.roleDao().upsert(RoleEntity(name = "Engineering"))
-        val roleDSN = db.roleDao().upsert(RoleEntity(name = "Design"))
-        val roleMKT = db.roleDao().upsert(RoleEntity(name = "Marketing"))
+        db.roleDao().upsert(RoleEntity(name = "PM"))
+        db.roleDao().upsert(RoleEntity(name = "Engineering"))
+        db.roleDao().upsert(RoleEntity(name = "Design"))
+        db.roleDao().upsert(RoleEntity(name = "Marketing"))
 
         // 2) Seed goals for each role
         val gPM = db.goalDao().upsert(GoalEntity(title = "Ship v1.0"))
@@ -84,13 +84,12 @@ class ProjectScenarioE2ETest {
         val themes = repo.observeWeeklyThemes(gid).first()
         assertTrue(themes.isNotEmpty())
 
-        // 5) Daily execution: complete 10, forward 5, delegate 3, block 2
+        // 5) Daily execution: complete 10, forward 5, block 2
         val tasks = db.taskDao().observePending().first()
         assertTrue(tasks.size >= 30)
         tasks.take(10).forEach { t -> repo.completeTask(t.id) }
         tasks.drop(10).take(5).forEach { t -> repo.forwardTask(t.id, days = 1) }
-        tasks.drop(15).take(3).forEach { t -> repo.delegateTask(t.id, to = "Alice") }
-        tasks.drop(18).take(2).forEach { t ->
+        tasks.drop(15).take(2).forEach { t ->
             val start = todayStartMillis() + 9 * 60 * 60 * 1000
             val end = start + 60 * 60 * 1000
             repo.blockTask(t.id, start, end)

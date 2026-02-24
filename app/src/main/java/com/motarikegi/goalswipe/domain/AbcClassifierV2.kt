@@ -17,7 +17,6 @@ object AbcClassifierV2 {
 
     data class Advice(
         val timeBlockSuggested: Boolean,
-        val delegateSuggested: Boolean,
         val deleteSuggested: Boolean,
         val imminent: Boolean,
     )
@@ -96,10 +95,8 @@ object AbcClassifierV2 {
         val isQ4 = !isQ1 && !isQ2 && !isQ3
         return Advice(
             timeBlockSuggested = isQ2,
-            delegateSuggested = isQ3,
             deleteSuggested = isQ4,
             imminent = imminent,
         )
     }
 }
-
