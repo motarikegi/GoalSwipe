@@ -37,14 +37,16 @@ import com.motarikegi.goalswipe.data.entity.MonthlyPlanEntity
 import com.motarikegi.goalswipe.data.entity.RoleValueXrefEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGoalTaskXrefEntity
 import com.motarikegi.goalswipe.data.model.GuidelineAllocationResult
+import com.motarikegi.goalswipe.domain.CompassThemeSummarizer
+import com.motarikegi.goalswipe.domain.PriorityClassifier
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.Instant
 import java.util.Calendar
 import java.util.Locale
-import java.time.Instant
-import com.motarikegi.goalswipe.domain.PriorityClassifier
 
 class TaskRepository(private val db: AppDatabase) {
+    private val compassThemeSummarizer = CompassThemeSummarizer()
     private val goalDao: GoalDao = db.goalDao()
     private val taskDao: TaskDao = db.taskDao()
     private val dailyDao: DailySummaryDao = db.dailySummaryDao()
@@ -605,11 +607,27 @@ class TaskRepository(private val db: AppDatabase) {
     }
 
     private fun normalizeGoalKey(text: String): String = text.trim().lowercase(Locale.ROOT)
-    // Summarize: Compass -> Guideline (simple clustering MVP)
-    suspend fun summarizeFromCompass(weekStart: Long) {
+    // Summarize: Compass -> Guideline (tags + TF-IDF clustering)
+    suspend fun summarizeFromCompass(weekStart: Long) = db.withTransaction {
         val guidelineId = ensureWeeklyGuideline(weekStart)
-        // create a simple summary theme
-        upsertWeeklyTheme(guidelineId, title = "今週のテーマ候補", priority = 1)
+        val compassItems = compassDao.listByWeek(weekStart)
+        val candidates = compassThemeSummarizer.summarize(compassItems)
+
+        guidelineDao.deleteThemesByGuidelineId(guidelineId)
+        if (candidates.isEmpty()) {
+            upsertWeeklyTheme(guidelineId, title = "今週のテーマ候補", priority = 1)
+            return@withTransaction
+        }
+
+        candidates.forEachIndexed { index, candidate ->
+            upsertWeeklyTheme(
+                guidelineId = guidelineId,
+                title = candidate.title,
+                priority = index + 1,
+                tagsCsv = candidate.tagsCsv,
+                notes = "score=${"%.4f".format(Locale.US, candidate.score)}",
+            )
+        }
     }
 
     private fun todayInt(): Int {

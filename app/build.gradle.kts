@@ -40,6 +40,11 @@ extensions.configure<ApplicationExtension>("android") {
         compose = true
         resValues = true
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 kotlin {
@@ -90,6 +95,7 @@ dependencies {
     // Kotest (unit tests with JUnit5 engine)
     testImplementation(libs.kotestRunnerJunit5)
     testImplementation(libs.kotestAssertionsCore)
+    testRuntimeOnly("org.junit.vintage:junit-vintage-engine:5.12.0")
 
     // Robolectric (unit-style Android E2E skeleton)
     testImplementation(libs.robolectricLib)
@@ -104,4 +110,8 @@ ksp {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    systemProperty(
+        "goalswipe.screenshot.outputDir",
+        layout.buildDirectory.dir("reports/screenshots").get().asFile.absolutePath,
+    )
 }

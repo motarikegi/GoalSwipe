@@ -2,26 +2,26 @@
 
 package com.motarikegi.goalswipe.ui.navigation
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.motarikegi.goalswipe.ui.DailyScreen
-import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
-import androidx.compose.material3.Text
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.unit.dp
+import com.motarikegi.goalswipe.ui.MilestoneManagerScreen
+import com.motarikegi.goalswipe.ui.MonthlyScreen
 import com.motarikegi.goalswipe.ui.RolesScreen
 import com.motarikegi.goalswipe.ui.WeeklyBoardScreen
-import com.motarikegi.goalswipe.ui.MonthlyScreen
-import com.motarikegi.goalswipe.ui.MilestoneManagerScreen
+import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 
 object Routes {
     const val Setup = "setup"
@@ -45,9 +45,10 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                     TopAppBar(
                         title = { Text("HOME") },
                         actions = {
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Daily) }) { Text("今日") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("週間") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Monthly) }) { Text("月間") }
+                            TopNavigationActions(
+                                currentRoute = Routes.Home,
+                                onNavigate = { route -> navController.navigate(route) },
+                            )
                         }
                     )
                 }
@@ -59,18 +60,41 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                 )
             }
         }
-        composable(Routes.Weekly) { WeeklyBoardScreen(viewModel = viewModel, onBack = { navController.popBackStack() }) }
+        composable(Routes.Weekly) {
+            WeeklyBoardScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                topBarActions = {
+                    TopNavigationActions(
+                        currentRoute = Routes.Weekly,
+                        onNavigate = { route -> navController.navigate(route) },
+                    )
+                }
+            )
+        }
         composable(Routes.Monthly) {
             MonthlyScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                onOpenMilestoneManager = { navController.navigate(Routes.Milestones) }
+                onOpenMilestoneManager = { navController.navigate(Routes.Milestones) },
+                topBarActions = {
+                    TopNavigationActions(
+                        currentRoute = Routes.Monthly,
+                        onNavigate = { route -> navController.navigate(route) },
+                    )
+                }
             )
         }
         composable(Routes.Milestones) {
             MilestoneManagerScreen(
                 viewModel = viewModel,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                topBarActions = {
+                    TopNavigationActions(
+                        currentRoute = Routes.Monthly,
+                        onNavigate = { route -> navController.navigate(route) },
+                    )
+                }
             )
         }
         composable(Routes.Daily) {
@@ -79,10 +103,10 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                     TopAppBar(
                         title = { Text("今日") },
                         actions = {
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Home) }) { Text("HOME") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("週間") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Monthly) }) { Text("月間") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Roles) }) { Text("役割") }
+                            TopNavigationActions(
+                                currentRoute = Routes.Daily,
+                                onNavigate = { route -> navController.navigate(route) },
+                            )
                         }
                     )
                 }
@@ -101,6 +125,12 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
             RolesScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
+                topBarActions = {
+                    TopNavigationActions(
+                        currentRoute = Routes.Roles,
+                        onNavigate = { route -> navController.navigate(route) },
+                    )
+                }
             )
         }
         composable("quadrant/{id}") { backStackEntry ->
@@ -119,4 +149,3 @@ private fun PlaceholderScreen(title: String) {
         Text(text = "$title（準備中）", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier)
     }
 }
-

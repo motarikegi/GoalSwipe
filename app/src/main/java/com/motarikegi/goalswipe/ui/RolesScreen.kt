@@ -22,6 +22,7 @@ fun RolesScreen(
     viewModel: TaskViewModel,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
     val roles by viewModel.roles.collectAsState(initial = emptyList())
     var showEditor by remember { mutableStateOf(false) }
@@ -33,7 +34,8 @@ fun RolesScreen(
                 title = { Text("役割マスター") },
                 navigationIcon = {
                     if (onBack != null) { TextButton(onClick = onBack) { Text("戻る") } }
-                }
+                },
+                actions = topBarActions
             )
         },
         floatingActionButton = {

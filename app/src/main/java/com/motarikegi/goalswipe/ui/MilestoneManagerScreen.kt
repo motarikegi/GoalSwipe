@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,7 @@ fun MilestoneManagerScreen(
     viewModel: TaskViewModel,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
     val monthStart = remember { managerMonthStartMillis() }
     var planId by remember { mutableStateOf<Long?>(null) }
@@ -100,7 +102,8 @@ fun MilestoneManagerScreen(
                 title = { Text("マイルストーン管理") },
                 navigationIcon = {
                     if (onBack != null) TextButton(onClick = onBack) { Text("戻る") }
-                }
+                },
+                actions = topBarActions
             )
         },
         floatingActionButton = {

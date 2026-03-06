@@ -16,10 +16,10 @@ interface WeeklyGuidelineDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertGuideline(entity: WeeklyGuidelineEntity): Long
 
-    @Query("SELECT * FROM weekly_themes WHERE guideline_id = :guidelineId ORDER BY updated_at DESC, id DESC LIMIT 1")
+    @Query("SELECT * FROM weekly_themes WHERE guideline_id = :guidelineId ORDER BY priority ASC, updated_at DESC, id DESC")
     fun observeThemes(guidelineId: Long): Flow<List<WeeklyThemeEntity>>
 
-    @Query("SELECT * FROM weekly_themes WHERE guideline_id = :guidelineId ORDER BY updated_at DESC, id DESC LIMIT 1")
+    @Query("SELECT * FROM weekly_themes WHERE guideline_id = :guidelineId ORDER BY priority ASC, updated_at DESC, id DESC")
     suspend fun listThemes(guidelineId: Long): List<WeeklyThemeEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

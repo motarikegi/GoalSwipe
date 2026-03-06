@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,6 +57,7 @@ fun WeeklyBoardScreen(
     viewModel: TaskViewModel,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
     val roles by viewModel.roles.collectAsState(initial = emptyList())
     val context = LocalContext.current
@@ -110,7 +112,8 @@ fun WeeklyBoardScreen(
                     if (onBack != null) {
                         TextButton(onClick = onBack) { Text("戻る") }
                     }
-                }
+                },
+                actions = topBarActions
             )
         }
     ) { padding ->
@@ -485,3 +488,5 @@ private fun weekStartMillis(context: Context): Long {
     cal.add(Calendar.DAY_OF_MONTH, -offset)
     return cal.timeInMillis
 }
+
+
