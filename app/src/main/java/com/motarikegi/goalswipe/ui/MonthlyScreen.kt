@@ -45,7 +45,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
-import com.motarikegi.goalswipe.ui.gantt.GanttBar
+import com.motarikegi.goalswipe.ui.gantt.GanttRow
+import com.motarikegi.goalswipe.ui.gantt.GanttRowType
 import com.motarikegi.goalswipe.ui.gantt.buildMonthlyGanttBars
 import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
@@ -107,7 +108,7 @@ fun MonthlyScreen(
     }
 
     var openOnly by remember { mutableStateOf(true) }
-    var dueThisMonthOnly by remember { mutableStateOf(true) }
+    var dueThisMonthOnly by remember { mutableStateOf(false) }
 
     val sourceTasks = remember(
         pendingTasks.value,
@@ -144,7 +145,7 @@ fun MonthlyScreen(
         }
     }
 
-    val ganttBars = remember(visibleMilestones, linkedTasksByMilestoneId, monthStart, monthEnd) {
+    val ganttRows = remember(visibleMilestones, linkedTasksByMilestoneId, monthStart, monthEnd) {
         buildMonthlyGanttBars(
             milestones = visibleMilestones,
             tasksByMilestoneId = linkedTasksByMilestoneId,
@@ -191,7 +192,7 @@ fun MonthlyScreen(
                 )
             }
             item {
-                if (ganttBars.isEmpty()) {
+                if (ganttRows.isEmpty()) {
                     Text(
                         "表示できる期間データがありません。開始日/期限を設定してください。",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -199,7 +200,7 @@ fun MonthlyScreen(
                     )
                 } else {
                     MonthlyGanttChart(
-                        bars = ganttBars,
+                        rows = ganttRows,
                         dayCount = dayCount,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
@@ -271,7 +272,7 @@ fun MonthlyScreen(
 
 @Composable
 private fun MonthlyGanttChart(
-    bars: List<GanttBar>,
+    rows: List<GanttRow>,
     dayCount: Int,
     modifier: Modifier = Modifier,
 ) {
@@ -299,10 +300,26 @@ private fun MonthlyGanttChart(
                     }
                 }
             }
-            bars.forEach { bar ->
+            rows.forEach { row ->
+                val isMilestone = row.rowType == GanttRowType.MILESTONE
+                val barColor = if (isMilestone) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                } else {
+                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)
+                }
+                val barHeight = if (isMilestone) 24.dp else 16.dp
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.width(labelWidth)) {
-                        AssistChip(onClick = {}, label = { Text("${bar.label} (${bar.taskCount})") })
+                        if (isMilestone) {
+                            AssistChip(onClick = {}, label = { Text("${row.label} (${row.taskCount})") })
+                        } else {
+                            Text(
+                                "  - ${row.label}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     Box(
                         modifier = Modifier
@@ -311,12 +328,12 @@ private fun MonthlyGanttChart(
                     ) {
                         Box(
                             modifier = Modifier
-                                .padding(start = dayWidth * bar.startDayIndex)
-                                .width(dayWidth * bar.daySpan)
-                                .height(24.dp)
+                                .padding(start = dayWidth * row.startDayIndex)
+                                .width(dayWidth * row.daySpan)
+                                .height(barHeight)
                                 .clip(RoundedCornerShape(6.dp))
                                 .align(Alignment.CenterStart)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                                .background(barColor)
                         )
                     }
                 }
@@ -357,17 +374,21 @@ private fun taskStatusLabel(task: TaskEntity): String {
 }
 
 private fun isTaskLinkedToMilestone(task: TaskEntity, milestone: MonthlyMilestoneEntity): Boolean {
-    val milestoneGoalId = milestone.goalId
-    if (milestoneGoalId != null) {
-        return task.goalId == milestoneGoalId || task.linkedGoalId == milestoneGoalId
-    }
-    return milestone.roleId != null && task.roleId == milestone.roleId
+    val byGoal = milestone.goalId?.let { milestoneGoalId ->
+        task.goalId == milestoneGoalId || task.linkedGoalId == milestoneGoalId
+    } ?: false
+    val byRole = milestone.roleId?.let { milestoneRoleId ->
+        task.roleId == milestoneRoleId
+    } ?: false
+    return byGoal || byRole
 }
 
 private fun taskTimelineBounds(task: TaskEntity, fallbackDueDate: Long?): Pair<Long, Long>? {
-    val points = listOfNotNull(task.start, task.dueDate, task.end, fallbackDueDate)
-    if (points.isEmpty()) return null
-    return points.minOrNull()!! to points.maxOrNull()!!
+    val points = listOfNotNull(task.start, task.dueDate, task.end)
+    if (points.isNotEmpty()) {
+        return points.minOrNull()!! to points.maxOrNull()!!
+    }
+    return fallbackDueDate?.let { it to it }
 }
 
 private fun taskSortAnchor(task: TaskEntity, fallbackDueDate: Long?): Long? =
@@ -382,3 +403,4 @@ private fun overlapsMonth(
     val bounds = taskTimelineBounds(task, fallbackDueDate) ?: return false
     return bounds.second >= monthStart && bounds.first < monthEndExclusive
 }
+

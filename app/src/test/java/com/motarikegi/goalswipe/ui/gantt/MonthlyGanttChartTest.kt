@@ -9,7 +9,7 @@ import org.junit.Test
 class MonthlyGanttChartTest {
 
     @Test
-    fun buildMonthlyGanttBars_normalCase_usesTaskRange() {
+    fun buildMonthlyGanttBars_normalCase_includesMilestoneAndTaskRows() {
         val monthStart = 0L
         val monthEnd = DAY * 31
         val milestone = MonthlyMilestoneEntity(
@@ -35,11 +35,16 @@ class MonthlyGanttChartTest {
             monthEndExclusive = monthEnd,
         )
 
-        assertEquals(1, result.size)
+        assertEquals(2, result.size)
+        assertEquals(GanttRowType.MILESTONE, result[0].rowType)
         assertEquals(1L, result[0].milestoneId)
         assertEquals(2, result[0].startDayIndex)
         assertEquals(4, result[0].daySpan)
         assertEquals(1, result[0].taskCount)
+
+        assertEquals(GanttRowType.TASK, result[1].rowType)
+        assertEquals(1L, result[1].taskId)
+        assertEquals("開発", result[1].label)
     }
 
     @Test
@@ -81,13 +86,15 @@ class MonthlyGanttChartTest {
             monthEndExclusive = monthEnd,
         )
 
-        assertEquals(1, result.size)
+        assertEquals(2, result.size)
         assertEquals(0, result[0].startDayIndex)
         assertEquals(3, result[0].daySpan)
+        assertEquals(0, result[1].startDayIndex)
+        assertEquals(3, result[1].daySpan)
     }
 
     @Test
-    fun buildMonthlyGanttBars_sortsByStartIndexThenLabel() {
+    fun buildMonthlyGanttBars_sortsByMilestoneStartThenLabel() {
         val monthStart = 0L
         val monthEnd = DAY * 31
         val first = MonthlyMilestoneEntity(
@@ -117,12 +124,14 @@ class MonthlyGanttChartTest {
             monthEndExclusive = monthEnd,
         )
 
-        assertEquals(2, result.size)
-        assertEquals("A", result[0].label)
-        assertEquals("B", result[1].label)
+        val milestoneRows = result.filter { it.rowType == GanttRowType.MILESTONE }
+        assertEquals(2, milestoneRows.size)
+        assertEquals("A", milestoneRows[0].label)
+        assertEquals("B", milestoneRows[1].label)
     }
 
     companion object {
         private const val DAY = 24L * 60L * 60L * 1000L
     }
 }
+
