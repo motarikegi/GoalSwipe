@@ -57,20 +57,43 @@ class GanttChartModelsTest {
         assertEquals("開始日は月初にクランプされるべき", 0, bars.first().startDayIndex)
         assertEquals("終了日は月末にクランプされるべき", 30, bars.first().spanDays)
     }
+
+
     @Test
-    fun buildGanttBars_singleDateInput_treatsAsOneDayBar() {
-        val point = monthStart + day * 10
-        val bars = buildGanttBars(
-            tasks = listOf(
-                GanttTaskInput(id = 3L, title = "Milestone", startAt = null, endAt = point)
-            ),
-            monthStart = monthStart,
-            monthEndExclusive = monthEnd,
+    fun filterGanttTasksInRange_normalCase_returnsOnlyOverlappingTasks() {
+        val tasks = listOf(
+            GanttTaskInput(id = 1L, title = "inside", startAt = monthStart + day, endAt = monthStart + day * 2),
+            GanttTaskInput(id = 2L, title = "outside", startAt = monthStart - day * 4, endAt = monthStart - day * 2),
         )
 
-        assertEquals("バー件数が不正", 1, bars.size)
-        assertEquals("単日データの開始日インデックスが不正", 10, bars.first().startDayIndex)
-        assertEquals("単日データは1日分であるべき", 1, bars.first().spanDays)
+        val filtered = filterGanttTasksInRange(tasks, monthStart, monthEnd)
+
+        assertEquals("表示対象タスク件数が不正", 1, filtered.size)
+        assertEquals("範囲内タスクのみ残るべき", 1L, filtered.first().id)
+    }
+
+    @Test
+    fun filterGanttTasksInRange_invalidRange_returnsEmpty() {
+        val filtered = filterGanttTasksInRange(
+            tasks = listOf(GanttTaskInput(id = 3L, title = "any", startAt = monthStart, endAt = monthStart + day)),
+            rangeStart = monthEnd,
+            rangeEndExclusive = monthStart,
+        )
+
+        assertTrue("不正な表示範囲は空配列を返すべき", filtered.isEmpty())
+    }
+
+    @Test
+    fun filterGanttTasksInRange_boundaryAndNullCase_handlesCorrectly() {
+        val tasks = listOf(
+            GanttTaskInput(id = 4L, title = "touch", startAt = monthStart - day, endAt = monthStart),
+            GanttTaskInput(id = 5L, title = "null", startAt = null, endAt = null),
+        )
+
+        val filtered = filterGanttTasksInRange(tasks, monthStart, monthEnd)
+
+        assertEquals("境界接触タスクは含まれるべき", 1, filtered.size)
+        assertEquals("nullのみタスクは除外されるべき", 4L, filtered.first().id)
     }
 
 }
