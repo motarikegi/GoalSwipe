@@ -58,6 +58,7 @@ class GanttChartModelsTest {
         assertEquals("終了日は月末にクランプされるべき", 30, bars.first().spanDays)
     }
 
+
     @Test
     fun filterGanttTasksInRange_normalCase_returnsOnlyOverlappingTasks() {
         val tasks = listOf(
@@ -94,4 +95,5 @@ class GanttChartModelsTest {
         assertEquals("境界接触タスクは含まれるべき", 1, filtered.size)
         assertEquals("nullのみタスクは除外されるべき", 4L, filtered.first().id)
     }
+
 }
