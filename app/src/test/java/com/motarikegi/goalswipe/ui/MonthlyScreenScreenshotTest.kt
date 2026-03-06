@@ -118,7 +118,7 @@ class MonthlyScreenScreenshotTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("ガントチャート", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty() &&
-                composeRule.onAllNodesWithText("調査完了", useUnmergedTree = true)
+                composeRule.onAllNodesWithText("調査完了", substring = true, useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -164,3 +164,4 @@ class MonthlyScreenScreenshotTest {
         private const val SCREENSHOT_OUTPUT_DIR_PROPERTY = "goalswipe.screenshot.outputDir"
     }
 }
+

@@ -47,6 +47,7 @@ import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
 import com.motarikegi.goalswipe.ui.gantt.GanttBar
 import com.motarikegi.goalswipe.ui.gantt.buildMonthlyGanttBars
+import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
 
@@ -104,55 +105,49 @@ fun MonthlyScreen(
             add(Calendar.MONTH, 1)
         }.timeInMillis
     }
-    val milestoneGoalIds = remember(visibleMilestones) {
-        visibleMilestones.mapNotNull { it.goalId }.toSet()
-    }
-    val milestoneDueByGoalId = remember(visibleMilestones) {
-        visibleMilestones.mapNotNull { milestone ->
-            milestone.goalId?.let { it to milestone.dueDate }
-        }.toMap()
-    }
 
     var openOnly by remember { mutableStateOf(true) }
     var dueThisMonthOnly by remember { mutableStateOf(true) }
 
-    val displayTasks = remember(
+    val sourceTasks = remember(
         pendingTasks.value,
         completedTasks.value,
         openOnly,
-        dueThisMonthOnly,
-        milestoneGoalIds,
-        milestoneDueByGoalId,
-        monthStart,
-        monthEnd
     ) {
-        val base = if (openOnly) {
+        if (openOnly) {
             pendingTasks.value
         } else {
             (pendingTasks.value + completedTasks.value).distinctBy { it.id }
         }
-        base.filter { task ->
-            val linkedToMilestone = task.goalId in milestoneGoalIds
-            val effectiveDue = task.dueDate ?: milestoneDueByGoalId[task.goalId]
-            val inMonth = effectiveDue?.let { it in monthStart until monthEnd } == true
-            linkedToMilestone && (!dueThisMonthOnly || inMonth)
+    }
+
+    val linkedTasksByMilestoneId = remember(
+        sourceTasks,
+        visibleMilestones,
+        dueThisMonthOnly,
+        monthStart,
+        monthEnd,
+    ) {
+        visibleMilestones.associate { milestone ->
+            val fallbackDueDate = milestone.dueDate
+            val linkedTasks = sourceTasks
+                .filter { task ->
+                    isTaskLinkedToMilestone(task, milestone) &&
+                        (!dueThisMonthOnly || overlapsMonth(task, fallbackDueDate, monthStart, monthEnd))
+                }
+                .sortedWith(
+                    compareBy<TaskEntity> { taskSortAnchor(it, fallbackDueDate) == null }
+                        .thenBy { taskSortAnchor(it, fallbackDueDate) ?: Long.MAX_VALUE }
+                        .thenBy { it.id }
+                )
+            milestone.id to linkedTasks
         }
     }
 
-    val displayTasksByGoalId = remember(displayTasks) {
-        displayTasks.groupBy { it.goalId }.mapValues { (_, tasks) ->
-            tasks.sortedWith(
-                compareBy<TaskEntity> { it.dueDate == null }
-                    .thenBy { it.dueDate ?: Long.MAX_VALUE }
-                    .thenBy { it.id }
-            )
-        }
-    }
-
-    val ganttBars = remember(visibleMilestones, displayTasksByGoalId, monthStart, monthEnd) {
+    val ganttBars = remember(visibleMilestones, linkedTasksByMilestoneId, monthStart, monthEnd) {
         buildMonthlyGanttBars(
             milestones = visibleMilestones,
-            tasksByGoalId = displayTasksByGoalId,
+            tasksByMilestoneId = linkedTasksByMilestoneId,
             monthStart = monthStart,
             monthEndExclusive = monthEnd,
         )
@@ -165,9 +160,7 @@ fun MonthlyScreen(
         topBar = {
             TopAppBar(
                 title = { Text("月間プラン") },
-                navigationIcon = {
-                    if (onBack != null) TextButton(onClick = onBack) { Text("戻る") }
-                },
+                navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
                 actions = {
                     topBarActions()
                     if (onOpenMilestoneManager != null) {
@@ -237,7 +230,7 @@ fun MonthlyScreen(
                 }
             } else {
                 visibleMilestones.forEach { milestone ->
-                    val linkedTasks = milestone.goalId?.let { displayTasksByGoalId[it].orEmpty() } ?: emptyList()
+                    val linkedTasks = linkedTasksByMilestoneId[milestone.id].orEmpty()
                     item(key = "milestone-group-${milestone.id}") {
                         val dueLabel = milestone.dueDate?.let { formatDate(it) } ?: "未設定"
                         Text(
@@ -259,7 +252,7 @@ fun MonthlyScreen(
                             androidx.compose.material3.ListItem(
                                 headlineContent = { Text(task.title) },
                                 supportingContent = {
-                                    val effectiveDue = task.dueDate ?: milestoneDueByGoalId[task.goalId]
+                                    val effectiveDue = task.dueDate ?: milestone.dueDate
                                     val dueLabel = effectiveDue?.let { formatDate(it) } ?: "未設定"
                                     Text(
                                         "期限: $dueLabel / 状態: ${taskStatusLabel(task)}",
@@ -309,7 +302,7 @@ private fun MonthlyGanttChart(
             bars.forEach { bar ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.width(labelWidth)) {
-                        AssistChip(onClick = {}, label = { Text(bar.label) })
+                        AssistChip(onClick = {}, label = { Text("${bar.label} (${bar.taskCount})") })
                     }
                     Box(
                         modifier = Modifier
@@ -363,4 +356,29 @@ private fun taskStatusLabel(task: TaskEntity): String {
     }
 }
 
+private fun isTaskLinkedToMilestone(task: TaskEntity, milestone: MonthlyMilestoneEntity): Boolean {
+    val milestoneGoalId = milestone.goalId
+    if (milestoneGoalId != null) {
+        return task.goalId == milestoneGoalId || task.linkedGoalId == milestoneGoalId
+    }
+    return milestone.roleId != null && task.roleId == milestone.roleId
+}
 
+private fun taskTimelineBounds(task: TaskEntity, fallbackDueDate: Long?): Pair<Long, Long>? {
+    val points = listOfNotNull(task.start, task.dueDate, task.end, fallbackDueDate)
+    if (points.isEmpty()) return null
+    return points.minOrNull()!! to points.maxOrNull()!!
+}
+
+private fun taskSortAnchor(task: TaskEntity, fallbackDueDate: Long?): Long? =
+    taskTimelineBounds(task, fallbackDueDate)?.first
+
+private fun overlapsMonth(
+    task: TaskEntity,
+    fallbackDueDate: Long?,
+    monthStart: Long,
+    monthEndExclusive: Long,
+): Boolean {
+    val bounds = taskTimelineBounds(task, fallbackDueDate) ?: return false
+    return bounds.second >= monthStart && bounds.first < monthEndExclusive
+}

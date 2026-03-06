@@ -30,21 +30,23 @@ class MonthlyGanttChartTest {
 
         val result = buildMonthlyGanttBars(
             milestones = listOf(milestone),
-            tasksByGoalId = mapOf(10L to listOf(task)),
+            tasksByMilestoneId = mapOf(1L to listOf(task)),
             monthStart = monthStart,
             monthEndExclusive = monthEnd,
         )
 
         assertEquals(1, result.size)
+        assertEquals(1L, result[0].milestoneId)
         assertEquals(2, result[0].startDayIndex)
         assertEquals(4, result[0].daySpan)
+        assertEquals(1, result[0].taskCount)
     }
 
     @Test
     fun buildMonthlyGanttBars_abnormalCase_invalidMonthRange_returnsEmpty() {
         val result = buildMonthlyGanttBars(
             milestones = emptyList(),
-            tasksByGoalId = emptyMap(),
+            tasksByMilestoneId = emptyMap(),
             monthStart = DAY * 10,
             monthEndExclusive = DAY * 10,
         )
@@ -74,7 +76,7 @@ class MonthlyGanttChartTest {
 
         val result = buildMonthlyGanttBars(
             milestones = listOf(milestone),
-            tasksByGoalId = mapOf(11L to listOf(task)),
+            tasksByMilestoneId = mapOf(1L to listOf(task)),
             monthStart = monthStart,
             monthEndExclusive = monthEnd,
         )
@@ -82,6 +84,42 @@ class MonthlyGanttChartTest {
         assertEquals(1, result.size)
         assertEquals(0, result[0].startDayIndex)
         assertEquals(3, result[0].daySpan)
+    }
+
+    @Test
+    fun buildMonthlyGanttBars_sortsByStartIndexThenLabel() {
+        val monthStart = 0L
+        val monthEnd = DAY * 31
+        val first = MonthlyMilestoneEntity(
+            id = 1,
+            monthlyPlanId = 1,
+            goalId = 1,
+            roleId = null,
+            title = "B",
+            dueDate = null,
+        )
+        val second = MonthlyMilestoneEntity(
+            id = 2,
+            monthlyPlanId = 1,
+            goalId = 2,
+            roleId = null,
+            title = "A",
+            dueDate = null,
+        )
+
+        val result = buildMonthlyGanttBars(
+            milestones = listOf(first, second),
+            tasksByMilestoneId = mapOf(
+                1L to listOf(TaskEntity(id = 11, goalId = 1, title = "t1", start = DAY * 5, dueDate = DAY * 6)),
+                2L to listOf(TaskEntity(id = 12, goalId = 2, title = "t2", start = DAY * 5, dueDate = DAY * 7)),
+            ),
+            monthStart = monthStart,
+            monthEndExclusive = monthEnd,
+        )
+
+        assertEquals(2, result.size)
+        assertEquals("A", result[0].label)
+        assertEquals("B", result[1].label)
     }
 
     companion object {

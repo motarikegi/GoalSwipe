@@ -7,14 +7,16 @@ import kotlin.math.max
 private const val DAY_MILLIS: Long = 24L * 60L * 60L * 1000L
 
 data class GanttBar(
+    val milestoneId: Long,
     val label: String,
     val startDayIndex: Int,
     val daySpan: Int,
+    val taskCount: Int,
 )
 
 fun buildMonthlyGanttBars(
     milestones: List<MonthlyMilestoneEntity>,
-    tasksByGoalId: Map<Long, List<TaskEntity>>,
+    tasksByMilestoneId: Map<Long, List<TaskEntity>>,
     monthStart: Long,
     monthEndExclusive: Long,
 ): List<GanttBar> {
@@ -23,9 +25,13 @@ fun buildMonthlyGanttBars(
     val totalDays = ((monthEndExclusive - monthStart) / DAY_MILLIS).toInt().coerceAtLeast(1)
 
     return milestones.mapNotNull { milestone ->
-        val linkedTasks = milestone.goalId?.let { tasksByGoalId[it].orEmpty() }.orEmpty()
-        val startAt = linkedTasks.mapNotNull { it.start }.minOrNull() ?: milestone.dueDate
-        val endAt = linkedTasks.mapNotNull { it.dueDate ?: it.end }.maxOrNull() ?: milestone.dueDate
+        val linkedTasks = tasksByMilestoneId[milestone.id].orEmpty()
+        val taskRanges = linkedTasks.mapNotNull { task ->
+            val points = listOfNotNull(task.start, task.dueDate, task.end)
+            if (points.isEmpty()) null else points.minOrNull()!! to points.maxOrNull()!!
+        }
+        val startAt = taskRanges.minOfOrNull { it.first } ?: milestone.dueDate
+        val endAt = taskRanges.maxOfOrNull { it.second } ?: milestone.dueDate
 
         if (startAt == null || endAt == null) {
             return@mapNotNull null
@@ -41,10 +47,11 @@ fun buildMonthlyGanttBars(
         val span = (endIndex - startIndex + 1).coerceAtLeast(1)
 
         GanttBar(
+            milestoneId = milestone.id,
             label = milestone.title,
             startDayIndex = startIndex,
             daySpan = span,
+            taskCount = linkedTasks.size,
         )
-    }
+    }.sortedWith(compareBy<GanttBar> { it.startDayIndex }.thenBy { it.label })
 }
-

@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
+import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
 
@@ -100,9 +101,7 @@ fun MilestoneManagerScreen(
         topBar = {
             TopAppBar(
                 title = { Text("マイルストーン管理") },
-                navigationIcon = {
-                    if (onBack != null) TextButton(onClick = onBack) { Text("戻る") }
-                },
+                navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
                 actions = topBarActions
             )
         },
@@ -349,3 +348,4 @@ private fun managerFormatDate(millis: Long): String {
     val d = cal.get(Calendar.DAY_OF_MONTH)
     return "%04d-%02d-%02d".format(y, m, d)
 }
+

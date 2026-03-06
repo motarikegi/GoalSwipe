@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.entity.TaskEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGoalEntity
 import com.motarikegi.goalswipe.data.pref.UserPrefs
+import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
 
@@ -108,11 +109,7 @@ fun WeeklyBoardScreen(
         topBar = {
             TopAppBar(
                 title = { Text("今週の目標") },
-                navigationIcon = {
-                    if (onBack != null) {
-                        TextButton(onClick = onBack) { Text("戻る") }
-                    }
-                },
+                navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
                 actions = topBarActions
             )
         }
@@ -488,5 +485,4 @@ private fun weekStartMillis(context: Context): Long {
     cal.add(Calendar.DAY_OF_MONTH, -offset)
     return cal.timeInMillis
 }
-
 

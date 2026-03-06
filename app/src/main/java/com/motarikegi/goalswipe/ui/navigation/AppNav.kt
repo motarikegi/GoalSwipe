@@ -44,6 +44,7 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                 topBar = {
                     TopAppBar(
                         title = { Text("HOME") },
+                        navigationIcon = { TopBarNavigationIcon(onBack = null) },
                         actions = {
                             TopNavigationActions(
                                 currentRoute = Routes.Home,
@@ -102,6 +103,7 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                 topBar = {
                     TopAppBar(
                         title = { Text("今日") },
+                        navigationIcon = { TopBarNavigationIcon(onBack = null) },
                         actions = {
                             TopNavigationActions(
                                 currentRoute = Routes.Daily,
@@ -135,7 +137,14 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
         }
         composable("quadrant/{id}") { backStackEntry ->
             val id = backStackEntry.arguments?.getString("id")?.toIntOrNull() ?: 1
-            Scaffold(topBar = { TopAppBar(title = { Text("Quadrant $id") }) }) { inner ->
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text("Quadrant $id") },
+                        navigationIcon = { TopBarNavigationIcon(onBack = { navController.popBackStack() }) },
+                    )
+                }
+            ) { inner ->
                 com.motarikegi.goalswipe.ui.QuadrantListScreen(viewModel = viewModel, quadrant = id, modifier = modifier.padding(inner))
             }
         }
@@ -144,7 +153,14 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
 
 @Composable
 private fun PlaceholderScreen(title: String) {
-    Scaffold(topBar = { TopAppBar(title = { Text(title) }) }) { inner ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = { TopBarNavigationIcon(onBack = null) },
+            )
+        }
+    ) { inner ->
         Spacer(modifier = Modifier.padding(inner).size(0.dp))
         Text(text = "$title（準備中）", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier)
     }

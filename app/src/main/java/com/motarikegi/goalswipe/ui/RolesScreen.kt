@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import com.motarikegi.goalswipe.data.entity.RoleEntity
+import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 
 @Composable
@@ -32,9 +33,7 @@ fun RolesScreen(
         topBar = {
             TopAppBar(
                 title = { Text("役割マスター") },
-                navigationIcon = {
-                    if (onBack != null) { TextButton(onClick = onBack) { Text("戻る") } }
-                },
+                navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
                 actions = topBarActions
             )
         },
