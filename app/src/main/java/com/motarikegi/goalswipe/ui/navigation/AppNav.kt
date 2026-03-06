@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.ui.RolesScreen
 import com.motarikegi.goalswipe.ui.WeeklyBoardScreen
@@ -44,11 +45,7 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                 topBar = {
                     TopAppBar(
                         title = { Text("HOME") },
-                        actions = {
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Daily) }) { Text("今日") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("週間") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Monthly) }) { Text("月間") }
-                        }
+                        actions = { TopNavigationActions(navController = navController, currentRoute = Routes.Home) }
                     )
                 }
             ) { inner ->
@@ -78,12 +75,7 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                 topBar = {
                     TopAppBar(
                         title = { Text("今日") },
-                        actions = {
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Home) }) { Text("HOME") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Weekly) }) { Text("週間") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Monthly) }) { Text("月間") }
-                            androidx.compose.material3.TextButton(onClick = { navController.navigate(Routes.Roles) }) { Text("役割") }
-                        }
+                        actions = { TopNavigationActions(navController = navController, currentRoute = Routes.Daily) }
                     )
                 }
             ) { inner ->
@@ -108,6 +100,17 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
             Scaffold(topBar = { TopAppBar(title = { Text("Quadrant $id") }) }) { inner ->
                 com.motarikegi.goalswipe.ui.QuadrantListScreen(viewModel = viewModel, quadrant = id, modifier = modifier.padding(inner))
             }
+        }
+    }
+}
+
+@Composable
+private fun TopNavigationActions(navController: NavHostController, currentRoute: String) {
+    buildTopNavActions(currentRoute = currentRoute).forEach { action ->
+        TextButton(
+            onClick = { navController.navigate(action.route) }
+        ) {
+            Text(action.label)
         }
     }
 }
