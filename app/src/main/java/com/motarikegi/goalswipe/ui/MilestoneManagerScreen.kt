@@ -89,6 +89,7 @@ fun MilestoneManagerScreen(
 
     var showAdd by remember { mutableStateOf(false) }
     var addingTitle by remember { mutableStateOf("") }
+    var addingStartDate by remember { mutableStateOf<Long?>(null) }
     var addingDueDate by remember { mutableStateOf<Long?>(null) }
     var editingMilestone by remember { mutableStateOf<MonthlyMilestoneEntity?>(null) }
     var archivingMilestone by remember { mutableStateOf<MonthlyMilestoneEntity?>(null) }
@@ -131,8 +132,9 @@ fun MilestoneManagerScreen(
                         headlineContent = { Text(milestone.title) },
                         supportingContent = {
                             val roleName = milestone.roleId?.let { roleNameById[it] } ?: "未設定"
+                            val startText = milestone.startDate?.let { managerFormatDate(it) } ?: "未設定"
                             val dueText = milestone.dueDate?.let { managerFormatDate(it) } ?: "未設定"
-                            Text("役割: $roleName / 期日: $dueText", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("役割: $roleName / 開始: $startText / 期日: $dueText", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         },
                         trailingContent = {
                             Row {
@@ -150,7 +152,8 @@ fun MilestoneManagerScreen(
 
     if (showAdd && planId != null) {
         var selectedRoleIndex by remember(showAdd, roles.value) { mutableStateOf(if (roles.value.isEmpty()) -1 else 0) }
-        var showAddDatePicker by remember(showAdd) { mutableStateOf(false) }
+        var showAddStartDatePicker by remember(showAdd) { mutableStateOf(false) }
+        var showAddDueDatePicker by remember(showAdd) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showAdd = false },
             title = { Text("マイルストーン追加") },
@@ -159,8 +162,13 @@ fun MilestoneManagerScreen(
                     OutlinedTextField(value = addingTitle, onValueChange = { addingTitle = it }, label = { Text("タイトル") })
                     Spacer(Modifier.padding(vertical = 4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("開始: ${addingStartDate?.let { managerFormatDate(it) } ?: "未設定"}")
+                        TextButton(onClick = { showAddStartDatePicker = true }) { Text("選択") }
+                        TextButton(onClick = { addingStartDate = null }) { Text("クリア") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("期日: ${addingDueDate?.let { managerFormatDate(it) } ?: "未設定"}")
-                        TextButton(onClick = { showAddDatePicker = true }) { Text("選択") }
+                        TextButton(onClick = { showAddDueDatePicker = true }) { Text("選択") }
                         TextButton(onClick = { addingDueDate = null }) { Text("クリア") }
                     }
                     Spacer(Modifier.padding(vertical = 4.dp))
@@ -187,11 +195,13 @@ fun MilestoneManagerScreen(
                         viewModel.addMilestone(
                             planId = planId!!,
                             title = addingTitle.trim(),
+                            startDate = addingStartDate,
                             dueDate = addingDueDate,
                             goalId = null,
                             roleId = roleId,
                         )
                         addingTitle = ""
+                        addingStartDate = null
                         addingDueDate = null
                         showAdd = false
                     },
@@ -201,17 +211,31 @@ fun MilestoneManagerScreen(
             dismissButton = { TextButton(onClick = { showAdd = false }) { Text("キャンセル") } }
         )
 
-        if (showAddDatePicker) {
+        if (showAddStartDatePicker) {
+            val state = rememberDatePickerState(initialSelectedDateMillis = addingStartDate)
+            DatePickerDialog(
+                onDismissRequest = { showAddStartDatePicker = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        addingStartDate = state.selectedDateMillis
+                        showAddStartDatePicker = false
+                    }) { Text("決定") }
+                },
+                dismissButton = { TextButton(onClick = { showAddStartDatePicker = false }) { Text("閉じる") } }
+            ) { DatePicker(state = state) }
+        }
+
+        if (showAddDueDatePicker) {
             val state = rememberDatePickerState(initialSelectedDateMillis = addingDueDate)
             DatePickerDialog(
-                onDismissRequest = { showAddDatePicker = false },
+                onDismissRequest = { showAddDueDatePicker = false },
                 confirmButton = {
                     TextButton(onClick = {
                         addingDueDate = state.selectedDateMillis
-                        showAddDatePicker = false
+                        showAddDueDatePicker = false
                     }) { Text("決定") }
                 },
-                dismissButton = { TextButton(onClick = { showAddDatePicker = false }) { Text("閉じる") } }
+                dismissButton = { TextButton(onClick = { showAddDueDatePicker = false }) { Text("閉じる") } }
             ) { DatePicker(state = state) }
         }
     }
@@ -219,8 +243,10 @@ fun MilestoneManagerScreen(
     val milestoneToEdit = editingMilestone
     if (milestoneToEdit != null) {
         var editTitle by remember(milestoneToEdit.id) { mutableStateOf(milestoneToEdit.title) }
+        var editStartDate by remember(milestoneToEdit.id) { mutableStateOf(milestoneToEdit.startDate) }
         var editDueDate by remember(milestoneToEdit.id) { mutableStateOf(milestoneToEdit.dueDate) }
-        var showEditDatePicker by remember(milestoneToEdit.id) { mutableStateOf(false) }
+        var showEditStartDatePicker by remember(milestoneToEdit.id) { mutableStateOf(false) }
+        var showEditDueDatePicker by remember(milestoneToEdit.id) { mutableStateOf(false) }
         var selectedRoleIndex by remember(milestoneToEdit.id, roles.value) {
             mutableStateOf(roles.value.indexOfFirst { it.id == milestoneToEdit.roleId })
         }
@@ -237,8 +263,13 @@ fun MilestoneManagerScreen(
                     )
                     Spacer(Modifier.padding(vertical = 4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("開始: ${editStartDate?.let { managerFormatDate(it) } ?: "未設定"}")
+                        TextButton(onClick = { showEditStartDatePicker = true }) { Text("選択") }
+                        TextButton(onClick = { editStartDate = null }) { Text("クリア") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("期日: ${editDueDate?.let { managerFormatDate(it) } ?: "未設定"}")
-                        TextButton(onClick = { showEditDatePicker = true }) { Text("選択") }
+                        TextButton(onClick = { showEditDueDatePicker = true }) { Text("選択") }
                         TextButton(onClick = { editDueDate = null }) { Text("クリア") }
                     }
                     Spacer(Modifier.padding(vertical = 4.dp))
@@ -270,6 +301,7 @@ fun MilestoneManagerScreen(
                         viewModel.updateMilestone(
                             milestone = milestoneToEdit,
                             title = editTitle.trim(),
+                            startDate = editStartDate,
                             dueDate = editDueDate,
                             roleId = roleId
                         )
@@ -281,17 +313,31 @@ fun MilestoneManagerScreen(
             dismissButton = { TextButton(onClick = { editingMilestone = null }) { Text("キャンセル") } }
         )
 
-        if (showEditDatePicker) {
+        if (showEditStartDatePicker) {
+            val state = rememberDatePickerState(initialSelectedDateMillis = editStartDate)
+            DatePickerDialog(
+                onDismissRequest = { showEditStartDatePicker = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        editStartDate = state.selectedDateMillis
+                        showEditStartDatePicker = false
+                    }) { Text("決定") }
+                },
+                dismissButton = { TextButton(onClick = { showEditStartDatePicker = false }) { Text("閉じる") } }
+            ) { DatePicker(state = state) }
+        }
+
+        if (showEditDueDatePicker) {
             val state = rememberDatePickerState(initialSelectedDateMillis = editDueDate)
             DatePickerDialog(
-                onDismissRequest = { showEditDatePicker = false },
+                onDismissRequest = { showEditDueDatePicker = false },
                 confirmButton = {
                     TextButton(onClick = {
                         editDueDate = state.selectedDateMillis
-                        showEditDatePicker = false
+                        showEditDueDatePicker = false
                     }) { Text("決定") }
                 },
-                dismissButton = { TextButton(onClick = { showEditDatePicker = false }) { Text("閉じる") } }
+                dismissButton = { TextButton(onClick = { showEditDueDatePicker = false }) { Text("閉じる") } }
             ) { DatePicker(state = state) }
         }
     }

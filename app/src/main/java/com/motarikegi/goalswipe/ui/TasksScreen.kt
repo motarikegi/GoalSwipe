@@ -90,15 +90,19 @@ fun TaskListScreen(
         AddTaskDialog(
             goals = goalOptions,
             onDismiss = { showAddTask = false },
-            onConfirm = { goalId, title, note, xp, dueDateText ->
+            onConfirm = { goalId, title, note, xp, startDateText, dueDateText ->
                 if (title.isNotBlank() && goalId != null) {
                     Log.d("GoalSwipe", "UI onConfirm AddTask: goalId=$goalId, title=$title, xp=$xp, date=$dueDateText")
+                    val startAt = parseDateToMillis(startDateText)
+                    val dueAt = parseDateToMillis(dueDateText)
                     viewModel.addTask(
                         goalId = goalId,
                         title = title,
                         note = note.ifBlank { null },
                         xp = xp,
-                        dueDate = parseDateToMillis(dueDateText)
+                        dueDate = dueAt,
+                        startAt = startAt,
+                        endAt = dueAt,
                     )
                 }
                 showAddTask = false
@@ -111,7 +115,7 @@ fun TaskListScreen(
             goals = goalOptions,
             task = taskToEdit,
             onDismiss = { editingTask = null },
-            onConfirm = { goalId, title, note, xp, dueDateText ->
+            onConfirm = { goalId, title, note, xp, startDateText, dueDateText ->
                 if (title.isNotBlank() && goalId != null) {
                     viewModel.updateTask(
                         taskToEdit.copy(
@@ -119,7 +123,9 @@ fun TaskListScreen(
                             title = title,
                             note = note.ifBlank { null },
                             xp = xp,
-                            dueDate = parseDateToMillis(dueDateText)
+                            start = parseDateToMillis(startDateText),
+                            dueDate = parseDateToMillis(dueDateText),
+                            end = parseDateToMillis(dueDateText),
                         )
                     )
                 }
@@ -171,7 +177,8 @@ private fun Content(
     } else if (state.goals.isEmpty()) {
         LazyColumn(modifier = modifier.fillMaxSize().padding(padding)) {
             items(state.tasks, key = { it.id }) { task ->
-                val due = formatDate(task.dueDate)
+                val start = formatDate(task.start) ?: "未設定"
+                val due = formatDate(task.dueDate ?: task.end)
                 var menuExpanded by remember { mutableStateOf(false) }
                 ListItem(
                     headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -236,7 +243,8 @@ private fun Content(
                         HorizontalDivider()
                     }
                     items(itemsForGoal, key = { it.id }) { task ->
-                        val due = formatDate(task.dueDate)
+                        val start = formatDate(task.start) ?: "未設定"
+                        val due = formatDate(task.dueDate ?: task.end)
                         var menuExpanded by remember { mutableStateOf(false) }
                         ListItem(
                             headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -349,7 +357,7 @@ private fun AddGoalDialog(
 private fun AddTaskDialog(
     goals: List<Pair<Long, String>>,
     onDismiss: () -> Unit,
-    onConfirm: (Long?, String, String, Int, String) -> Unit,
+    onConfirm: (Long?, String, String, Int, String, String) -> Unit,
 ) {
     TaskEditorDialog(
         goals = goals,
@@ -357,6 +365,7 @@ private fun AddTaskDialog(
         initialTitle = "",
         initialNote = "",
         initialXp = 10,
+        initialStartDateMillis = null,
         initialDueDateMillis = null,
         dialogTitle = stringResource(id = R.string.task_dialog_add_title),
         confirmLabel = stringResource(id = R.string.task_dialog_add_confirm),
@@ -370,7 +379,7 @@ private fun EditTaskDialog(
     goals: List<Pair<Long, String>>,
     task: TaskEntity,
     onDismiss: () -> Unit,
-    onConfirm: (Long?, String, String, Int, String) -> Unit,
+    onConfirm: (Long?, String, String, Int, String, String) -> Unit,
 ) {
     TaskEditorDialog(
         goals = goals,
@@ -378,7 +387,8 @@ private fun EditTaskDialog(
         initialTitle = task.title,
         initialNote = task.note.orEmpty(),
         initialXp = task.xp,
-        initialDueDateMillis = task.dueDate,
+        initialStartDateMillis = task.start,
+        initialDueDateMillis = task.dueDate ?: task.end,
         dialogTitle = stringResource(id = R.string.task_dialog_edit_title),
         confirmLabel = stringResource(id = R.string.task_dialog_edit_confirm),
         onDismiss = onDismiss,
@@ -393,11 +403,12 @@ private fun TaskEditorDialog(
     initialTitle: String,
     initialNote: String,
     initialXp: Int,
+    initialStartDateMillis: Long?,
     initialDueDateMillis: Long?,
     dialogTitle: String,
     confirmLabel: String,
     onDismiss: () -> Unit,
-    onConfirm: (Long?, String, String, Int, String) -> Unit,
+    onConfirm: (Long?, String, String, Int, String, String) -> Unit,
 ) {
     val defaultIndex = remember(goals, initialGoalId) {
         if (goals.isEmpty()) 0 else {
@@ -410,9 +421,12 @@ private fun TaskEditorDialog(
     var title by remember(initialTitle) { mutableStateOf(initialTitle) }
     var note by remember(initialNote) { mutableStateOf(initialNote) }
     var xpText by remember(initialXp) { mutableStateOf(initialXp.toString()) }
-    var dateText by remember(initialDueDateMillis) { mutableStateOf(initialDueDateMillis?.let { formatDate(it) ?: "" } ?: "") }
-    var dateMillis by remember(initialDueDateMillis) { mutableStateOf(initialDueDateMillis) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var startDateText by remember(initialStartDateMillis) { mutableStateOf(initialStartDateMillis?.let { formatDate(it) ?: "" } ?: "") }
+    var startDateMillis by remember(initialStartDateMillis) { mutableStateOf(initialStartDateMillis) }
+    var dueDateText by remember(initialDueDateMillis) { mutableStateOf(initialDueDateMillis?.let { formatDate(it) ?: "" } ?: "") }
+    var dueDateMillis by remember(initialDueDateMillis) { mutableStateOf(initialDueDateMillis) }
+    var showStartDatePicker by remember { mutableStateOf(false) }
+    var showDueDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -445,13 +459,22 @@ private fun TaskEditorDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     TextField(
-                        value = dateText,
-                        onValueChange = { dateText = it },
-                        label = { Text("期限 YYYY-MM-DD (手入力可)") },
+                        value = startDateText,
+                        onValueChange = { startDateText = it },
+                        label = { Text("開始日 YYYY-MM-DD (手入力可)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                     )
-                    TextButton(onClick = { showDatePicker = true }, modifier = Modifier.padding(top = 4.dp)) {
-                        Text("カレンダーから選択")
+                    TextButton(onClick = { showStartDatePicker = true }, modifier = Modifier.padding(top = 4.dp)) {
+                        Text("開始日をカレンダーから選択")
+                    }
+                    TextField(
+                        value = dueDateText,
+                        onValueChange = { dueDateText = it },
+                        label = { Text("終了日 YYYY-MM-DD (手入力可)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                    )
+                    TextButton(onClick = { showDueDatePicker = true }, modifier = Modifier.padding(top = 4.dp)) {
+                        Text("終了日をカレンダーから選択")
                     }
                 }
             }
@@ -462,7 +485,7 @@ private fun TaskEditorDialog(
                 onClick = {
                     val goalId = goals.getOrNull(selectedGoalIndex)?.first
                     val xp = xpText.toIntOrNull() ?: 0
-                    onConfirm(goalId, title.trim(), note.trim(), xp, dateText.trim())
+                    onConfirm(goalId, title.trim(), note.trim(), xp, startDateText.trim(), dueDateText.trim())
                 },
                 enabled = enabled
             ) {
@@ -474,19 +497,38 @@ private fun TaskEditorDialog(
         }
     )
 
-    if (showDatePicker) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = dateMillis)
+    if (showStartDatePicker) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = startDateMillis)
         DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
+            onDismissRequest = { showStartDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    dateMillis = state.selectedDateMillis
-                    dateText = formatDate(dateMillis) ?: ""
-                    showDatePicker = false
+                    startDateMillis = state.selectedDateMillis
+                    startDateText = formatDate(startDateMillis) ?: ""
+                    showStartDatePicker = false
                 }) { Text("決定") }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("閉じる") }
+                TextButton(onClick = { showStartDatePicker = false }) { Text("閉じる") }
+            }
+        ) {
+            DatePicker(state = state)
+        }
+    }
+
+    if (showDueDatePicker) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = dueDateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDueDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dueDateMillis = state.selectedDateMillis
+                    dueDateText = formatDate(dueDateMillis) ?: ""
+                    showDueDatePicker = false
+                }) { Text("決定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDueDatePicker = false }) { Text("閉じる") }
             }
         ) {
             DatePicker(state = state)

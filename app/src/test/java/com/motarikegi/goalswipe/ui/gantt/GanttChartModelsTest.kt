@@ -57,4 +57,20 @@ class GanttChartModelsTest {
         assertEquals("開始日は月初にクランプされるべき", 0, bars.first().startDayIndex)
         assertEquals("終了日は月末にクランプされるべき", 30, bars.first().spanDays)
     }
+    @Test
+    fun buildGanttBars_singleDateInput_treatsAsOneDayBar() {
+        val point = monthStart + day * 10
+        val bars = buildGanttBars(
+            tasks = listOf(
+                GanttTaskInput(id = 3L, title = "Milestone", startAt = null, endAt = point)
+            ),
+            monthStart = monthStart,
+            monthEndExclusive = monthEnd,
+        )
+
+        assertEquals("バー件数が不正", 1, bars.size)
+        assertEquals("単日データの開始日インデックスが不正", 10, bars.first().startDayIndex)
+        assertEquals("単日データは1日分であるべき", 1, bars.first().spanDays)
+    }
+
 }
