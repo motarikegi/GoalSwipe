@@ -27,8 +27,14 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: Long): TaskEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(task: TaskEntity): Long
+    // Preserve foreign-key children when editing an existing row.
+    @Upsert
+    suspend fun upsertRow(task: TaskEntity): Long
+
+    suspend fun upsert(task: TaskEntity): Long {
+        val insertedId = upsertRow(task)
+        return if (insertedId == -1L) task.id else insertedId
+    }
 
     @Update
     suspend fun update(task: TaskEntity)

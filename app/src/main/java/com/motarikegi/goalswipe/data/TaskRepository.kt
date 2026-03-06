@@ -655,6 +655,7 @@ class TaskRepository(private val db: AppDatabase) {
     suspend fun upsertMilestone(
         planId: Long,
         title: String,
+        startDate: Long?,
         dueDate: Long?,
         goalId: Long?,
         roleId: Long?,
@@ -679,6 +680,7 @@ class TaskRepository(private val db: AppDatabase) {
                 monthlyPlanId = planId,
                 goalId = linkedGoalId,
                 roleId = roleId,
+                startDate = startDate,
                 title = title,
                 dueDate = dueDate,
             )

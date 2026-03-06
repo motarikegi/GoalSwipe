@@ -20,7 +20,9 @@ interface WeeklyGoalTaskXrefDao {
 
     @Query(
         "DELETE FROM weekly_goal_task_xref " +
-            "WHERE weekly_goal_id != :weeklyGoalId AND task_id IN (:taskIds)"
+            "WHERE weekly_goal_id != :weeklyGoalId AND task_id IN (:taskIds) " +
+            "AND weekly_goal_id IN (SELECT id FROM weekly_goals WHERE week_start = " +
+            "(SELECT week_start FROM weekly_goals WHERE id = :weeklyGoalId))"
     )
     suspend fun deleteByTaskIdsExceptWeeklyGoal(weeklyGoalId: Long, taskIds: List<Long>)
 }

@@ -69,7 +69,7 @@ import com.motarikegi.goalswipe.data.entity.WeeklyGoalTaskXrefEntity
             RoleValueXrefEntity::class,
             WeeklyGoalTaskXrefEntity::class,
         ],
-        version = 16,
+        version = 17,
         exportSchema = true,
     )
 abstract class AppDatabase : RoomDatabase() {
@@ -118,6 +118,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_13_14,
             MIGRATION_14_15,
             MIGRATION_15_16,
+            MIGRATION_16_17,
         ).build().also { INSTANCE = it }
             }
     }
@@ -594,5 +595,11 @@ abstract class AppDatabase : RoomDatabase() {
             db.execSQL("CREATE INDEX IF NOT EXISTS index_weekly_goal_task_xref_task_id ON weekly_goal_task_xref(task_id)")
         }
     }
-}
 
+    private object MIGRATION_16_17 : Migration(16, 17) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE monthly_milestones ADD COLUMN start_date INTEGER")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_monthly_milestones_start_date ON monthly_milestones(start_date)")
+        }
+    }
+}

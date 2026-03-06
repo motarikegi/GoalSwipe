@@ -9,8 +9,16 @@ interface MonthlyPlanDao {
     @Query("SELECT * FROM monthly_plans WHERE month_start = :monthStart LIMIT 1")
     suspend fun getByMonth(monthStart: Long): MonthlyPlanEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(entity: MonthlyPlanEntity): Long
+    @Upsert
+    suspend fun upsertRow(entity: MonthlyPlanEntity): Long
+
+    @Transaction
+    suspend fun upsert(entity: MonthlyPlanEntity): Long {
+        val existingId = if (entity.id == 0L) getByMonth(entity.monthStart)?.id else null
+        val resolved = existingId?.let { entity.copy(id = it) } ?: entity
+        val insertedId = upsertRow(resolved)
+        return if (insertedId == -1L) resolved.id else insertedId
+    }
 
     @Delete
     suspend fun delete(entity: MonthlyPlanEntity)
@@ -18,4 +26,3 @@ interface MonthlyPlanDao {
     @Query("SELECT * FROM monthly_plans WHERE month_start = :monthStart LIMIT 1")
     fun observeByMonth(monthStart: Long): Flow<MonthlyPlanEntity?>
 }
-

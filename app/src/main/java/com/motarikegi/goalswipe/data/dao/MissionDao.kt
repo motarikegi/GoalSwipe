@@ -15,10 +15,15 @@ interface MissionDao {
     @Query("SELECT * FROM missions WHERE value_id = :valueId ORDER BY id DESC")
     fun observeForValue(valueId: Long): Flow<List<MissionEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(entity: MissionEntity): Long
+    // Preserve foreign-key children when editing an existing row.
+    @Upsert
+    suspend fun upsertRow(entity: MissionEntity): Long
+
+    suspend fun upsert(entity: MissionEntity): Long {
+        val insertedId = upsertRow(entity)
+        return if (insertedId == -1L) entity.id else insertedId
+    }
 
     @Delete
     suspend fun delete(entity: MissionEntity)
 }
-

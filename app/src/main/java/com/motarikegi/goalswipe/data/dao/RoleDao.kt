@@ -12,8 +12,14 @@ interface RoleDao {
     @Query("SELECT * FROM roles WHERE archived = 0 ORDER BY order_index ASC, id ASC")
     suspend fun getActiveOnce(): List<RoleEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(role: RoleEntity): Long
+    // Preserve foreign-key children when editing an existing row.
+    @Upsert
+    suspend fun upsertRow(role: RoleEntity): Long
+
+    suspend fun upsert(role: RoleEntity): Long {
+        val insertedId = upsertRow(role)
+        return if (insertedId == -1L) role.id else insertedId
+    }
 
     @Delete
     suspend fun delete(role: RoleEntity)

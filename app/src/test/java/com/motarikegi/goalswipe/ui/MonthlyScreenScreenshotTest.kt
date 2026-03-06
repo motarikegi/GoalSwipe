@@ -68,6 +68,7 @@ class MonthlyScreenScreenshotTest {
         repository.upsertMilestone(
             planId = planId,
             title = "調査完了",
+            startDate = monthStart + DAY_MILLIS * 2,
             dueDate = monthStart + DAY_MILLIS * 10,
             goalId = goalA,
             roleId = null,
@@ -75,6 +76,7 @@ class MonthlyScreenScreenshotTest {
         repository.upsertMilestone(
             planId = planId,
             title = "β公開",
+            startDate = monthStart + DAY_MILLIS * 14,
             dueDate = monthStart + DAY_MILLIS * 20,
             goalId = goalB,
             roleId = null,
@@ -116,7 +118,7 @@ class MonthlyScreenScreenshotTest {
     @Test
     fun captureMonthlyScreenGanttPng_onJvm() {
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("ガントチャート", useUnmergedTree = true)
+            composeRule.onAllNodesWithText("マイルストーン別タスク", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty() &&
                 composeRule.onAllNodesWithText("調査完了", substring = true, useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty()
@@ -130,7 +132,7 @@ class MonthlyScreenScreenshotTest {
             drawBitmap(rendered, 0f, 0f, null)
         }
 
-        val outputFile = resolveOutputFile("monthly-screen-gantt.png")
+        val outputFile = resolveOutputFile("monthly-screen.png")
         outputFile.parentFile?.mkdirs()
 
         FileOutputStream(outputFile).use { stream ->

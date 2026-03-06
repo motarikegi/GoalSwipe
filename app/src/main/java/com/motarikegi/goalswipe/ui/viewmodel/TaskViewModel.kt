@@ -71,13 +71,15 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         note: String? = null,
         priority: Int = 0,
         dueDate: Long? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
         xp: Int = 10,
     ) {
         viewModelScope.launch {
             try {
-                Log.d("GoalSwipe", "VM addTask: goalId=$goalId, title=$title, dueDate=$dueDate, xp=$xp")
+                Log.d("GoalSwipe", "VM addTask: goalId=$goalId, title=$title, dueDate=$dueDate, startAt=$startAt, endAt=$endAt, xp=$xp")
                 val id = repository.upsertTask(
-                    TaskEntity(goalId = goalId, title = title, note = note, priority = priority, dueDate = dueDate, xp = xp)
+                    TaskEntity(goalId = goalId, title = title, note = note, priority = priority, dueDate = dueDate, start = startAt, end = endAt, xp = xp)
                 )
                 Log.d("GoalSwipe", "VM addTask inserted id=$id")
             } catch (t: Throwable) {
@@ -329,15 +331,16 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     }
 
     // Milestones
-    fun addMilestone(planId: Long, title: String, dueDate: Long?, goalId: Long?, roleId: Long?) {
-        viewModelScope.launch { repository.upsertMilestone(planId, title, dueDate, goalId, roleId) }
+    fun addMilestone(planId: Long, title: String, startDate: Long?, dueDate: Long?, goalId: Long?, roleId: Long?) {
+        viewModelScope.launch { repository.upsertMilestone(planId, title, startDate, dueDate, goalId, roleId) }
     }
-    fun updateMilestone(milestone: MonthlyMilestoneEntity, title: String, dueDate: Long?, roleId: Long?) {
+    fun updateMilestone(milestone: MonthlyMilestoneEntity, title: String, startDate: Long?, dueDate: Long?, roleId: Long?) {
         viewModelScope.launch {
             repository.upsertMilestone(
                 milestoneId = milestone.id,
                 planId = milestone.monthlyPlanId,
                 title = title,
+                startDate = startDate,
                 dueDate = dueDate,
                 goalId = milestone.goalId,
                 roleId = roleId,

@@ -3,31 +3,21 @@
 package com.motarikegi.goalswipe.ui
 
 import android.util.Log
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,15 +28,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
-import com.motarikegi.goalswipe.ui.gantt.GanttBar
-import com.motarikegi.goalswipe.ui.gantt.buildMonthlyGanttBars
+import com.motarikegi.goalswipe.ui.gantt.GanttChartCard
+import com.motarikegi.goalswipe.ui.gantt.GanttTaskInput
+import com.motarikegi.goalswipe.ui.gantt.formatDate
 import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
@@ -57,7 +46,6 @@ fun MonthlyScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     topBarActions: @Composable RowScope.() -> Unit = {},
-    onOpenMilestoneManager: (() -> Unit)? = null,
 ) {
     val monthStart = remember { monthStartMillis() }
     var planId by remember { mutableStateOf<Long?>(null) }
@@ -106,8 +94,14 @@ fun MonthlyScreen(
         }.timeInMillis
     }
 
+    val milestoneScheduleByGoalId = remember(visibleMilestones) {
+        visibleMilestones.mapNotNull { milestone ->
+            milestone.goalId?.let { it to (milestone.startDate to milestone.dueDate) }
+        }.toMap()
+    }
+
     var openOnly by remember { mutableStateOf(true) }
-    var dueThisMonthOnly by remember { mutableStateOf(true) }
+    var dueThisMonthOnly by remember { mutableStateOf(false) }
 
     val sourceTasks = remember(
         pendingTasks.value,
@@ -144,28 +138,27 @@ fun MonthlyScreen(
         }
     }
 
-    val ganttBars = remember(visibleMilestones, linkedTasksByMilestoneId, monthStart, monthEnd) {
-        buildMonthlyGanttBars(
-            milestones = visibleMilestones,
-            tasksByMilestoneId = linkedTasksByMilestoneId,
-            monthStart = monthStart,
-            monthEndExclusive = monthEnd,
-        )
-    }
-    val dayCount = remember(monthStart, monthEnd) {
-        ((monthEnd - monthStart) / DAY_MILLIS).toInt().coerceAtLeast(1)
+    val displayTasks = remember(visibleMilestones, linkedTasksByMilestoneId, milestoneScheduleByGoalId) {
+        visibleMilestones
+            .flatMap { milestone ->
+                linkedTasksByMilestoneId[milestone.id].orEmpty().map { task ->
+                    val schedule = milestoneScheduleByGoalId[task.goalId]
+                    task.copy(
+                        start = task.start ?: schedule?.first ?: milestone.startDate,
+                        dueDate = task.dueDate ?: task.end ?: schedule?.second ?: milestone.dueDate,
+                    )
+                }
+            }
+            .distinctBy { it.id }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("月間プラン") },
+                title = { Text("月間プラン", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
                 actions = {
                     topBarActions()
-                    if (onOpenMilestoneManager != null) {
-                        TextButton(onClick = onOpenMilestoneManager) { Text("管理") }
-                    }
                 }
             )
         }
@@ -185,13 +178,13 @@ fun MonthlyScreen(
 
             item {
                 Text(
-                    "ガントチャート",
+                    "マイルストーン別タスク",
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(8.dp)
                 )
             }
             item {
-                if (ganttBars.isEmpty()) {
+                if (displayTasks.isEmpty()) {
                     Text(
                         "表示できる期間データがありません。開始日/期限を設定してください。",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -199,19 +192,12 @@ fun MonthlyScreen(
                     )
                 } else {
                     MonthlyGanttChart(
-                        bars = ganttBars,
-                        dayCount = dayCount,
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        tasks = displayTasks,
+                        monthStart = monthStart,
+                        monthEndExclusive = monthEnd,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
-            }
-
-            item {
-                Text(
-                    "マイルストーン別タスク",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(8.dp)
-                )
             }
             item {
                 Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -232,9 +218,10 @@ fun MonthlyScreen(
                 visibleMilestones.forEach { milestone ->
                     val linkedTasks = linkedTasksByMilestoneId[milestone.id].orEmpty()
                     item(key = "milestone-group-${milestone.id}") {
+                        val startLabel = milestone.startDate?.let { formatDate(it) } ?: "未設定"
                         val dueLabel = milestone.dueDate?.let { formatDate(it) } ?: "未設定"
                         Text(
-                            "${milestone.title} (${linkedTasks.size}件)  期限: $dueLabel",
+                            "${milestone.title} (${linkedTasks.size}件)  開始: $startLabel / 期限: $dueLabel",
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
@@ -252,10 +239,12 @@ fun MonthlyScreen(
                             androidx.compose.material3.ListItem(
                                 headlineContent = { Text(task.title) },
                                 supportingContent = {
-                                    val effectiveDue = task.dueDate ?: milestone.dueDate
+                                    val schedule = milestoneScheduleByGoalId[task.goalId]
+                                    val effectiveStart = task.start ?: schedule?.first ?: milestone.startDate
+                                    val effectiveDue = task.dueDate ?: task.end ?: schedule?.second ?: milestone.dueDate
                                     val dueLabel = effectiveDue?.let { formatDate(it) } ?: "未設定"
                                     Text(
-                                        "期限: $dueLabel / 状態: ${taskStatusLabel(task)}",
+                                        "開始: ${effectiveStart?.let { formatDate(it) } ?: "未設定"} / 期限: $dueLabel / 状態: ${taskStatusLabel(task)}",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 },
@@ -271,63 +260,30 @@ fun MonthlyScreen(
 
 @Composable
 private fun MonthlyGanttChart(
-    bars: List<GanttBar>,
-    dayCount: Int,
+    tasks: List<TaskEntity>,
+    monthStart: Long,
+    monthEndExclusive: Long,
     modifier: Modifier = Modifier,
 ) {
-    val dayWidth = 20.dp
-    val labelWidth = 130.dp
-    val chartWidth = dayWidth * dayCount
-    val scrollState = rememberScrollState()
-
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .padding(8.dp)
-                .horizontalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.width(labelWidth)) {
-                    Text("件名", style = MaterialTheme.typography.labelMedium)
-                }
-                Row(modifier = Modifier.width(chartWidth)) {
-                    for (day in 1..dayCount) {
-                        Box(modifier = Modifier.width(dayWidth), contentAlignment = Alignment.Center) {
-                            Text(day.toString(), style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-            bars.forEach { bar ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.width(labelWidth)) {
-                        AssistChip(onClick = {}, label = { Text("${bar.label} (${bar.taskCount})") })
-                    }
-                    Box(
-                        modifier = Modifier
-                            .width(chartWidth)
-                            .height(32.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .padding(start = dayWidth * bar.startDayIndex)
-                                .width(dayWidth * bar.daySpan)
-                                .height(24.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .align(Alignment.CenterStart)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-                        )
-                    }
-                }
-            }
+    val ganttTasks = remember(tasks) {
+        tasks.map {
+            GanttTaskInput(
+                id = it.id,
+                title = it.title,
+                startAt = it.start ?: it.createdAt,
+                endAt = it.dueDate ?: it.end ?: it.start ?: it.createdAt,
+            )
         }
     }
+
+    GanttChartCard(
+        heading = "ガント（今月）",
+        tasks = ganttTasks,
+        windowStart = monthStart,
+        windowEndExclusive = monthEndExclusive,
+        modifier = modifier,
+    )
 }
-
-private val DAY_MILLIS: Long = 24L * 60L * 60L * 1000L
-
-private operator fun Dp.times(value: Int): Dp = this * value.toFloat()
 
 private fun monthStartMillis(): Long {
     val cal = Calendar.getInstance()
@@ -337,14 +293,6 @@ private fun monthStartMillis(): Long {
     cal.set(Calendar.SECOND, 0)
     cal.set(Calendar.MILLISECOND, 0)
     return cal.timeInMillis
-}
-
-private fun formatDate(millis: Long): String {
-    val cal = Calendar.getInstance().apply { timeInMillis = millis }
-    val y = cal.get(Calendar.YEAR)
-    val m = cal.get(Calendar.MONTH) + 1
-    val d = cal.get(Calendar.DAY_OF_MONTH)
-    return "%04d-%02d-%02d".format(y, m, d)
 }
 
 private fun taskStatusLabel(task: TaskEntity): String {
@@ -357,17 +305,21 @@ private fun taskStatusLabel(task: TaskEntity): String {
 }
 
 private fun isTaskLinkedToMilestone(task: TaskEntity, milestone: MonthlyMilestoneEntity): Boolean {
-    val milestoneGoalId = milestone.goalId
-    if (milestoneGoalId != null) {
-        return task.goalId == milestoneGoalId || task.linkedGoalId == milestoneGoalId
-    }
-    return milestone.roleId != null && task.roleId == milestone.roleId
+    val byGoal = milestone.goalId?.let { milestoneGoalId ->
+        task.goalId == milestoneGoalId || task.linkedGoalId == milestoneGoalId
+    } ?: false
+    val byRole = milestone.roleId?.let { milestoneRoleId ->
+        task.roleId == milestoneRoleId
+    } ?: false
+    return byGoal || byRole
 }
 
 private fun taskTimelineBounds(task: TaskEntity, fallbackDueDate: Long?): Pair<Long, Long>? {
-    val points = listOfNotNull(task.start, task.dueDate, task.end, fallbackDueDate)
-    if (points.isEmpty()) return null
-    return points.minOrNull()!! to points.maxOrNull()!!
+    val points = listOfNotNull(task.start, task.dueDate, task.end)
+    if (points.isNotEmpty()) {
+        return points.minOrNull()!! to points.maxOrNull()!!
+    }
+    return fallbackDueDate?.let { it to it }
 }
 
 private fun taskSortAnchor(task: TaskEntity, fallbackDueDate: Long?): Long? =

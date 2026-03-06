@@ -39,6 +39,7 @@ import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
 import com.motarikegi.goalswipe.data.entity.TaskEntity
 import com.motarikegi.goalswipe.data.pref.UserPrefs
+import com.motarikegi.goalswipe.ui.gantt.GanttTaskInput
 
 @Composable
 fun DailyScreen(

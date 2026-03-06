@@ -18,6 +18,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.motarikegi.goalswipe.ui.DailyScreen
 import com.motarikegi.goalswipe.ui.MilestoneManagerScreen
+import com.motarikegi.goalswipe.ui.MonthlyGanttScreen
 import com.motarikegi.goalswipe.ui.MonthlyScreen
 import com.motarikegi.goalswipe.ui.RolesScreen
 import com.motarikegi.goalswipe.ui.WeeklyBoardScreen
@@ -28,6 +29,7 @@ object Routes {
     const val Home = "home"
     const val Weekly = "weekly"
     const val Monthly = "monthly"
+    const val MonthlyGantt = "monthly-gantt"
     const val Milestones = "milestones"
     const val Daily = "daily"
     const val Review = "review"
@@ -77,10 +79,21 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
             MonthlyScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                onOpenMilestoneManager = { navController.navigate(Routes.Milestones) },
                 topBarActions = {
                     TopNavigationActions(
                         currentRoute = Routes.Monthly,
+                        onNavigate = { route -> navController.navigate(route) },
+                    )
+                }
+            )
+        }
+        composable(Routes.MonthlyGantt) {
+            MonthlyGanttScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                topBarActions = {
+                    TopNavigationActions(
+                        currentRoute = Routes.MonthlyGantt,
                         onNavigate = { route -> navController.navigate(route) },
                     )
                 }
@@ -92,7 +105,7 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                 onBack = { navController.popBackStack() },
                 topBarActions = {
                     TopNavigationActions(
-                        currentRoute = Routes.Monthly,
+                        currentRoute = Routes.Milestones,
                         onNavigate = { route -> navController.navigate(route) },
                     )
                 }

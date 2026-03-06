@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import com.motarikegi.goalswipe.data.entity.RoleEntity
 import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
@@ -32,7 +33,7 @@ fun RolesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("役割マスター") },
+                title = { Text("役割マスター", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
                 actions = topBarActions
             )

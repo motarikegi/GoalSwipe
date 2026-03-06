@@ -5,52 +5,16 @@ data class TopNavAction(
     val route: String,
 )
 
-private val defaultTopNavigationActions = listOf(
+private val topNavigationActions = listOf(
     TopNavAction(label = "HOME", route = Routes.Home),
     TopNavAction(label = "今日", route = Routes.Daily),
     TopNavAction(label = "週間", route = Routes.Weekly),
     TopNavAction(label = "月間", route = Routes.Monthly),
+    TopNavAction(label = "ガント", route = Routes.MonthlyGantt),
     TopNavAction(label = "役割", route = Routes.Roles),
+    TopNavAction(label = "管理", route = Routes.Milestones),
 )
 
 fun buildTopNavActions(currentRoute: String): List<TopNavAction> {
-    val normalizedRoute = currentRoute.trim()
-    return when (normalizedRoute) {
-        Routes.Home -> listOf(
-            TopNavAction(label = "今日", route = Routes.Daily),
-            TopNavAction(label = "週間", route = Routes.Weekly),
-            TopNavAction(label = "月間", route = Routes.Monthly),
-            TopNavAction(label = "役割", route = Routes.Roles),
-        )
-
-        Routes.Daily -> listOf(
-            TopNavAction(label = "HOME", route = Routes.Home),
-            TopNavAction(label = "週間", route = Routes.Weekly),
-            TopNavAction(label = "月間", route = Routes.Monthly),
-            TopNavAction(label = "役割", route = Routes.Roles),
-        )
-
-        Routes.Weekly -> listOf(
-            TopNavAction(label = "HOME", route = Routes.Home),
-            TopNavAction(label = "今日", route = Routes.Daily),
-            TopNavAction(label = "月間", route = Routes.Monthly),
-            TopNavAction(label = "役割", route = Routes.Roles),
-        )
-
-        Routes.Monthly -> listOf(
-            TopNavAction(label = "HOME", route = Routes.Home),
-            TopNavAction(label = "今日", route = Routes.Daily),
-            TopNavAction(label = "週間", route = Routes.Weekly),
-            TopNavAction(label = "役割", route = Routes.Roles),
-        )
-
-        Routes.Roles -> listOf(
-            TopNavAction(label = "HOME", route = Routes.Home),
-            TopNavAction(label = "今日", route = Routes.Daily),
-            TopNavAction(label = "週間", route = Routes.Weekly),
-            TopNavAction(label = "月間", route = Routes.Monthly),
-        )
-
-        else -> defaultTopNavigationActions
-    }
+    return topNavigationActions
 }
