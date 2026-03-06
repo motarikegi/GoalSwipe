@@ -10,12 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -33,12 +29,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
+import com.motarikegi.goalswipe.ui.gantt.GanttChartCard
 import com.motarikegi.goalswipe.ui.gantt.GanttTaskInput
-import com.motarikegi.goalswipe.ui.gantt.buildGanttBars
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
 
@@ -245,57 +240,24 @@ private fun MonthlyGanttChart(
     monthEndExclusive: Long,
     modifier: Modifier = Modifier,
 ) {
-    val dayWidth = 18.dp
-    val scrollState = rememberScrollState()
-    val bars = remember(tasks, monthStart, monthEndExclusive) {
-        buildGanttBars(
-            tasks = tasks.map {
-                GanttTaskInput(
-                    id = it.id,
-                    title = it.title,
-                    startAt = it.start ?: it.createdAt,
-                    endAt = it.dueDate ?: it.end ?: it.start ?: it.createdAt,
-                )
-            },
-            monthStart = monthStart,
-            monthEndExclusive = monthEndExclusive,
-        )
-    }
-    val totalDays = remember(monthStart, monthEndExclusive) {
-        (((monthEndExclusive - monthStart) / (24L * 60L * 60L * 1000L)).toInt()).coerceAtLeast(1)
-    }
-
-    Card(modifier = modifier) {
-        Column(Modifier.padding(12.dp)) {
-            Text("WBS（ガント表示）", style = MaterialTheme.typography.titleSmall)
-            if (bars.isEmpty()) {
-                Text("表示できる期間データがありません", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                return@Column
-            }
-            Column(Modifier.horizontalScroll(scrollState)) {
-                bars.forEach { bar ->
-                    Column(Modifier.padding(vertical = 4.dp)) {
-                        Text(bar.title, style = MaterialTheme.typography.bodySmall)
-                        Row {
-                            Spacer(Modifier.width(dayWidth * bar.startDayIndex))
-                            LinearProgressIndicator(
-                                progress = 1f,
-                                modifier = Modifier.width(dayWidth * bar.spanDays),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = Color.Transparent,
-                            )
-                        }
-                    }
-                }
-                Text(
-                    "表示範囲: ${formatDate(monthStart)} - ${formatDate(monthEndExclusive - 1)}（${totalDays}日）",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
+    val ganttTasks = remember(tasks) {
+        tasks.map {
+            GanttTaskInput(
+                id = it.id,
+                title = it.title,
+                startAt = it.start ?: it.createdAt,
+                endAt = it.dueDate ?: it.end ?: it.start ?: it.createdAt,
+            )
         }
     }
+
+    GanttChartCard(
+        heading = "WBS（ガント表示）",
+        tasks = ganttTasks,
+        windowStart = monthStart,
+        windowEndExclusive = monthEndExclusive,
+        modifier = modifier,
+    )
 }
 
 private fun monthStartMillis(): Long {
@@ -306,14 +268,6 @@ private fun monthStartMillis(): Long {
     cal.set(Calendar.SECOND, 0)
     cal.set(Calendar.MILLISECOND, 0)
     return cal.timeInMillis
-}
-
-private fun formatDate(millis: Long): String {
-    val cal = Calendar.getInstance().apply { timeInMillis = millis }
-    val y = cal.get(Calendar.YEAR)
-    val m = cal.get(Calendar.MONTH) + 1
-    val d = cal.get(Calendar.DAY_OF_MONTH)
-    return "%04d-%02d-%02d".format(y, m, d)
 }
 
 private fun taskStatusLabel(task: TaskEntity): String {

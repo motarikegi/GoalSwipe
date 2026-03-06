@@ -48,3 +48,19 @@ fun buildGanttBars(
         )
     }.sortedWith(compareBy<GanttBar> { it.startDayIndex }.thenBy { it.title })
 }
+
+fun filterGanttTasksInRange(
+    tasks: List<GanttTaskInput>,
+    rangeStart: Long,
+    rangeEndExclusive: Long,
+): List<GanttTaskInput> {
+    if (rangeEndExclusive <= rangeStart) return emptyList()
+
+    return tasks.filter { task ->
+        val start = task.startAt ?: task.endAt ?: return@filter false
+        val end = task.endAt ?: task.startAt ?: return@filter false
+        val normalizedStart = min(start, end)
+        val normalizedEnd = max(start, end)
+        normalizedEnd >= rangeStart && normalizedStart < rangeEndExclusive
+    }
+}

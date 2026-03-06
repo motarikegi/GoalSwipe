@@ -39,6 +39,8 @@ import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
 import com.motarikegi.goalswipe.data.entity.TaskEntity
 import com.motarikegi.goalswipe.data.pref.UserPrefs
+import com.motarikegi.goalswipe.ui.gantt.GanttChartCard
+import com.motarikegi.goalswipe.ui.gantt.GanttTaskInput
 
 @Composable
 fun DailyScreen(
@@ -74,6 +76,17 @@ fun DailyScreen(
         }.timeInMillis
         tasks.filter { t ->
             t.dueDate == null || t.dueDate < tomorrowStart
+        }
+    }
+    val weekEndExclusive = remember(weekStart) { weekStart + 7L * 24L * 60L * 60L * 1000L }
+    val weeklyGanttTasks = remember(tasks) {
+        tasks.map { task ->
+            GanttTaskInput(
+                id = task.id,
+                title = task.title,
+                startAt = task.start ?: task.createdAt,
+                endAt = task.dueDate ?: task.end ?: task.start ?: task.createdAt,
+            )
         }
     }
     val completedTasks by viewModel.completedTasks.collectAsState(initial = emptyList())
@@ -120,6 +133,15 @@ fun DailyScreen(
             TextButton(onClick = { showHelp = true }) { Text("ヘルプ") }
         }
         HorizontalDivider()
+        GanttChartCard(
+            heading = "今週タスク（ガント表示）",
+            tasks = weeklyGanttTasks,
+            windowStart = weekStart,
+            windowEndExclusive = weekEndExclusive,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+        )
         Text("今日のタスク (ABC優先)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp))
         if (todayTasks.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
