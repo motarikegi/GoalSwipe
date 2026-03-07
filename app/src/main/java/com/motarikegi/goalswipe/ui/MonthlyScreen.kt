@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,6 +48,7 @@ import java.util.Calendar
 
 private val TimelineTrackHeight = 12.dp
 private val TaskTrackHeight = 8.dp
+private val TimelineCornerRadius = 999.dp
 
 @Composable
 fun MonthlyScreen(
@@ -321,17 +323,17 @@ private fun TimelineTrack(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(TimelineCornerRadius))
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
         if (span != null) {
             val barFraction = (span.endFraction - span.startFraction).coerceIn(0f, 1f)
             Spacer(
                 modifier = Modifier
-                    .padding(start = maxWidth * span.startFraction)
+                    .offset(x = maxWidth * span.startFraction)
                     .width(maxWidth * barFraction)
                     .height(height)
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(RoundedCornerShape(TimelineCornerRadius))
                     .background(activeColor)
             )
         }

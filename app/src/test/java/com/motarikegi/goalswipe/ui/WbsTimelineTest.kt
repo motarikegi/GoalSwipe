@@ -52,6 +52,32 @@ class WbsTimelineTest {
     }
 
     @Test
+    fun computeTimelineSpan_同一日のとき最小可視幅を確保する() {
+        val span = computeTimelineSpan(
+            startMillis = 1_500L,
+            endMillis = 1_500L,
+            monthStartMillis = 1_000L,
+            monthEndMillis = 2_000L,
+        )
+
+        assertNotNull(span)
+        assertEquals(0.5f, span!!.startFraction, 0.0001f)
+        assertEquals(0.51f, span.endFraction, 0.0001f)
+    }
+
+    @Test
+    fun computeTimelineSpan_月範囲が不正ならnull() {
+        val span = computeTimelineSpan(
+            startMillis = 1_000L,
+            endMillis = 1_500L,
+            monthStartMillis = 2_000L,
+            monthEndMillis = 1_000L,
+        )
+
+        assertNull(span)
+    }
+
+    @Test
     fun calculateMilestoneProgress_完了率を算出する() {
         val tasks = listOf(
             task(id = 1, isCompleted = true),
