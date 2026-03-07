@@ -102,7 +102,7 @@ class WeeklyThemeCompassAllocatorTest {
     }
 
     @Test
-    fun `回帰防止 - 役割名を含む手入力ゴールは別テーマで上書きしない`() {
+    fun `回帰防止 - 既存テーマ一致のみ更新し別テーマの上書きを防ぐ`() {
         val weekStart = 1_700_000_000_000L
         val now = 1_700_000_555_000L
         val role = role(id = 3, name = "仕事", order = 0)
@@ -114,7 +114,7 @@ class WeeklyThemeCompassAllocatorTest {
             id = 501,
             weekStart = weekStart,
             roleId = role.id,
-            goal = "仕事: 顧客Aへの提案準備",
+            goal = "仕事: 既存テーマ",
             themeTag = "仕事",
             priority = 1,
         )
@@ -132,8 +132,11 @@ class WeeklyThemeCompassAllocatorTest {
         assertEquals(1, plan.result.updated)
         val updatedIds = plan.upsertItems.map { it.id }
         assertTrue("手入力ゴールのidを再利用する更新が1件だけある", updatedIds.contains(manualCompass.id))
-        val overwrittenManual = plan.upsertItems.any { it.id == manualCompass.id && it.goal == "仕事: 新テーマ" }
-        assertFalse("新テーマで手入力ゴールを上書きしない", overwrittenManual)
+        val overwrittenExisting = plan.upsertItems.any { it.id == manualCompass.id && it.goal == "仕事: 新テーマ" }
+        assertFalse("別テーマで既存テーマ一致レコードを上書きしない", overwrittenExisting)
+
+        val insertedGoals = plan.upsertItems.filter { it.id == 0L }.map { it.goal }
+        assertTrue("新テーマは新規追加される", insertedGoals.contains("仕事: 新テーマ"))
     }
 
     private fun role(id: Long, name: String, order: Int): RoleEntity = RoleEntity(
