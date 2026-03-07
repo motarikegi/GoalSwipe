@@ -17,6 +17,22 @@ data class GanttBar(
     val spanDays: Int,
 )
 
+enum class GanttScale(
+    val label: String,
+    val unitDays: Int,
+) {
+    Day(label = "日", unitDays = 1),
+    Week(label = "週", unitDays = 7),
+    Month(label = "月", unitDays = 30),
+}
+
+data class ScaledGanttBar(
+    val id: Long,
+    val title: String,
+    val startUnitIndex: Int,
+    val spanUnits: Int,
+)
+
 private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
 
 fun buildGanttBars(
@@ -63,4 +79,29 @@ fun filterGanttTasksInRange(
         val normalizedEnd = max(start, end)
         normalizedEnd >= rangeStart && normalizedStart < rangeEndExclusive
     }
+}
+
+fun scaleGanttBars(
+    bars: List<GanttBar>,
+    scale: GanttScale,
+): List<ScaledGanttBar> {
+    return bars.map { bar ->
+        val startUnit = bar.startDayIndex / scale.unitDays
+        val endDayIndex = bar.startDayIndex + bar.spanDays - 1
+        val endUnit = endDayIndex / scale.unitDays
+        ScaledGanttBar(
+            id = bar.id,
+            title = bar.title,
+            startUnitIndex = startUnit,
+            spanUnits = (endUnit - startUnit + 1).coerceAtLeast(1),
+        )
+    }
+}
+
+fun calculateScaleUnitCount(
+    totalDays: Int,
+    scale: GanttScale,
+): Int {
+    if (totalDays <= 0) return 1
+    return ((totalDays + scale.unitDays - 1) / scale.unitDays).coerceAtLeast(1)
 }
