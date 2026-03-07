@@ -4,6 +4,7 @@ import com.motarikegi.goalswipe.data.entity.CompassItemEntity
 import com.motarikegi.goalswipe.data.entity.RoleEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -98,6 +99,41 @@ class WeeklyThemeCompassAllocatorTest {
         assertEquals(1, plan.result.inserted)
         assertEquals(0, plan.result.updated)
         assertEquals(0, plan.result.alreadyAligned)
+    }
+
+    @Test
+    fun `回帰防止 - 役割名を含む手入力ゴールは別テーマで上書きしない`() {
+        val weekStart = 1_700_000_000_000L
+        val now = 1_700_000_555_000L
+        val role = role(id = 3, name = "仕事", order = 0)
+        val themes = listOf(
+            theme(id = 10, title = "既存テーマ", tagsCsv = "仕事", priority = 1),
+            theme(id = 11, title = "新テーマ", tagsCsv = "仕事", priority = 2),
+        )
+        val manualCompass = CompassItemEntity(
+            id = 501,
+            weekStart = weekStart,
+            roleId = role.id,
+            goal = "仕事: 顧客Aへの提案準備",
+            themeTag = "仕事",
+            priority = 1,
+        )
+
+        val plan = allocator.buildPlan(
+            weekStart = weekStart,
+            themes = themes,
+            roles = listOf(role),
+            existingCompass = listOf(manualCompass),
+            now = now,
+        )
+
+        assertEquals("1件は既存更新、もう1件は新規追加", 2, plan.upsertItems.size)
+        assertEquals(1, plan.result.inserted)
+        assertEquals(1, plan.result.updated)
+        val updatedIds = plan.upsertItems.map { it.id }
+        assertTrue("手入力ゴールのidを再利用する更新が1件だけある", updatedIds.contains(manualCompass.id))
+        val overwrittenManual = plan.upsertItems.any { it.id == manualCompass.id && it.goal == "仕事: 新テーマ" }
+        assertFalse("新テーマで手入力ゴールを上書きしない", overwrittenManual)
     }
 
     private fun role(id: Long, name: String, order: Int): RoleEntity = RoleEntity(
