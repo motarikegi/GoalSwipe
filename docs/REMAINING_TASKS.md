@@ -30,6 +30,32 @@
 - Role dashboard: time sum, A/B/C done rate, carry‑over chain, consecutive misses.
 - Balance warning banner (configurable thresholds).
 
+## P2.5 – Gantt Chart Improvements (Taskize)
+- Timescale accuracy:
+  - Replace fixed `Month=30 days` scale with calendar-aware bucketing (28/29/30/31 + week start setting).
+  - Define timezone rule (device local as default) and verify day-boundary rounding at DST transitions.
+- Readability / UX:
+  - Add sticky date header and "today" vertical marker.
+  - Add lane packing for overlapping tasks to avoid bar collisions.
+  - Truncate long titles + tooltip/detail bottom sheet on tap.
+- Interaction:
+  - Tap bar to open task detail, long-press to edit date range.
+  - Add quick filter chips (role / priority / status) shared with existing task filters.
+  - Keep selected scale and horizontal scroll position per screen state.
+- Data integrity:
+  - Validate `startAt/endAt` on save (null/reverse/range) and auto-normalize with user-visible warning.
+  - Clarify handling for open-ended tasks (`start only` / `end only`) in model and UI labels.
+- Performance:
+  - Virtualize long lists (LazyColumn + lightweight row content) to handle 500+ tasks.
+  - Cache scaled bars by `(window, scale, task hash)` and add recomposition budget target (<16ms/frame).
+- Accessibility / i18n:
+  - Add semantics labels for bar start/end/span and screen-reader readable date ranges.
+  - Ensure EN/JA labels for scale and date format policy are centralized in string resources.
+- Quality gate:
+  - Unit tests: scale conversion (day/week/month), DST boundary, reverse dates, null date fallback.
+  - UI tests: scale switch retention, filter interaction, bar tap -> detail navigation.
+  - Perf check: macrobenchmark for scroll/render at 100/500/1000 bars.
+
 ## Testing & Quality
 - DAO tests: guideline/themes/compass CRUD and indexes.
 - Use‑case tests: scoring and clustering (deterministic fixtures).
