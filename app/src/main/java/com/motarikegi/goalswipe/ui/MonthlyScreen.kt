@@ -3,17 +3,23 @@
 package com.motarikegi.goalswipe.ui
 
 import android.util.Log
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -29,6 +35,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
@@ -100,9 +108,11 @@ fun MonthlyScreen(
     var openOnly by remember { mutableStateOf(true) }
     var dueThisMonthOnly by remember { mutableStateOf(true) }
 
+    val allTasks = remember(pendingTasks.value, completedTasks.value) {
+        (pendingTasks.value + completedTasks.value).distinctBy { it.id }
+    }
     val displayTasks = remember(
-        pendingTasks.value,
-        completedTasks.value,
+        allTasks,
         openOnly,
         dueThisMonthOnly,
         milestoneGoalIds,
@@ -110,16 +120,11 @@ fun MonthlyScreen(
         monthStart,
         monthEnd
     ) {
-        val base = if (openOnly) {
-            pendingTasks.value
-        } else {
-            (pendingTasks.value + completedTasks.value).distinctBy { it.id }
-        }
-        base.filter { task ->
+        allTasks.filter { task ->
             val linkedToMilestone = task.goalId in milestoneGoalIds
             val effectiveDue = task.dueDate ?: milestoneDueByGoalId[task.goalId]
             val inMonth = effectiveDue?.let { it in monthStart until monthEnd } == true
-            linkedToMilestone && (!dueThisMonthOnly || inMonth)
+            linkedToMilestone && (!openOnly || !task.isCompleted) && (!dueThisMonthOnly || inMonth)
         }
     }
     val displayTasksByGoalId = remember(displayTasks) {
@@ -130,6 +135,9 @@ fun MonthlyScreen(
                     .thenBy { it.id }
             )
         }
+    }
+    val allTasksByGoalId = remember(allTasks) {
+        allTasks.groupBy { it.goalId }
     }
 
     Scaffold(
@@ -162,7 +170,7 @@ fun MonthlyScreen(
 
             item {
                 Text(
-                    "マイルストーン別タスク",
+                    "WBSビュー（マイルストーン > タスク）",
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(8.dp)
                 )
@@ -171,6 +179,15 @@ fun MonthlyScreen(
                 Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = openOnly, onClick = { openOnly = !openOnly }, label = { Text("未完了のみ") })
                     FilterChip(selected = dueThisMonthOnly, onClick = { dueThisMonthOnly = !dueThisMonthOnly }, label = { Text("今月期限のみ") })
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(formatDate(monthStart), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatDate(monthEnd - 1), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -184,16 +201,31 @@ fun MonthlyScreen(
                 }
             } else {
                 visibleMilestones.forEach { milestone ->
-                    val linkedTasks = milestone.goalId?.let { displayTasksByGoalId[it].orEmpty() } ?: emptyList()
-                    item(key = "milestone-group-${milestone.id}") {
-                        val dueLabel = milestone.dueDate?.let { formatDate(it) } ?: "未設定"
-                        Text(
-                            "${milestone.title} (${linkedTasks.size}件)  期限: $dueLabel",
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
+                    val goalId = milestone.goalId
+                    val linkedDisplayTasks = goalId?.let { displayTasksByGoalId[it].orEmpty() } ?: emptyList()
+                    val progressSourceTasks = goalId?.let { allTasksByGoalId[it].orEmpty() } ?: emptyList()
+                    val progress = calculateMilestoneProgress(progressSourceTasks)
+                    val window = calculateMilestoneWindow(milestone, linkedDisplayTasks)
+                    val timeline = window?.let { (start, end) ->
+                        computeTimelineSpan(start, end, monthStart, monthEnd)
                     }
-                    if (linkedTasks.isEmpty()) {
+
+                    item(key = "milestone-group-${milestone.id}") {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text(milestone.title, style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "進捗 ${progress.completedCount}/${progress.totalCount}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(progress = { progress.progress }, modifier = Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(6.dp))
+                            WbsTimelineBar(timeline, barColor = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    if (linkedDisplayTasks.isEmpty()) {
                         item(key = "milestone-empty-${milestone.id}") {
                             Text(
                                 "該当タスクなし",
@@ -202,23 +234,67 @@ fun MonthlyScreen(
                             )
                         }
                     } else {
-                        items(linkedTasks, key = { "task-${milestone.id}-${it.id}" }) { task ->
-                            androidx.compose.material3.ListItem(
-                                headlineContent = { Text(task.title) },
-                                supportingContent = {
-                                    val effectiveDue = task.dueDate ?: milestoneDueByGoalId[task.goalId]
-                                    val dueLabel = effectiveDue?.let { formatDate(it) } ?: "未設定"
-                                    Text(
-                                        "期限: $dueLabel / 状態: ${taskStatusLabel(task)}",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                            )
+                        items(linkedDisplayTasks, key = { "task-${milestone.id}-${it.id}" }) { task ->
+                            val taskStart = task.start ?: task.dueDate
+                            val taskEnd = task.dueDate ?: task.start
+                            val taskTimeline = if (taskStart != null && taskEnd != null) {
+                                computeTimelineSpan(taskStart, taskEnd, monthStart, monthEnd)
+                            } else {
+                                null
+                            }
+
+                            Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
+                                Text(task.title, style = MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.height(2.dp))
+                                val effectiveDue = task.dueDate ?: milestoneDueByGoalId[task.goalId]
+                                val dueLabel = effectiveDue?.let { formatDate(it) } ?: "未設定"
+                                Text(
+                                    "期限: $dueLabel / 状態: ${taskStatusLabel(task)}",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                val taskColor = if (task.isCompleted) {
+                                    MaterialTheme.colorScheme.secondary
+                                } else {
+                                    MaterialTheme.colorScheme.tertiary
+                                }
+                                WbsTimelineBar(taskTimeline, barColor = taskColor)
+                            }
                             HorizontalDivider()
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WbsTimelineBar(
+    span: TimelineSpan?,
+    barColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        if (span != null) {
+            val left = span.startFraction.coerceIn(0f, 1f)
+            val width = (span.endFraction - span.startFraction).coerceIn(0f, 1f)
+            val barStart: Dp = maxWidth * left
+
+            Box(
+                Modifier
+                    .padding(start = barStart)
+                    .fillMaxWidth(width)
+                    .height(8.dp)
+                    .background(barColor)
+            )
         }
     }
 }
