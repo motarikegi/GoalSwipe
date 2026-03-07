@@ -51,13 +51,21 @@ fun GanttChartCard(
         )
     }
     val scaledBars = remember(bars, selectedScale) {
-        scaleGanttBars(bars, selectedScale)
+        scaleGanttBars(
+            bars = bars,
+            scale = selectedScale,
+            windowStart = windowStart,
+        )
     }
     val totalDays = remember(windowStart, windowEndExclusive) {
         (((windowEndExclusive - windowStart) / DAY_MILLIS).toInt()).coerceAtLeast(1)
     }
     val totalUnits = remember(totalDays, selectedScale) {
-        calculateScaleUnitCount(totalDays, selectedScale)
+        calculateScaleUnitCount(
+            totalDays = totalDays,
+            scale = selectedScale,
+            windowStart = windowStart,
+        )
     }
 
     Card(modifier = modifier) {
