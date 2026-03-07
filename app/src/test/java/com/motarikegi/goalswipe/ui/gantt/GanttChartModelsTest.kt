@@ -96,4 +96,34 @@ class GanttChartModelsTest {
         assertEquals("nullのみタスクは除外されるべき", 4L, filtered.first().id)
     }
 
+    @Test
+    fun scaleGanttBars_weekScale_convertsToUnitRange() {
+        val scaled = scaleGanttBars(
+            bars = listOf(GanttBar(id = 10L, title = "Task C", startDayIndex = 8, spanDays = 10)),
+            scale = GanttScale.Week,
+        )
+
+        assertEquals("開始週インデックスが不正", 1, scaled.first().startUnitIndex)
+        assertEquals("週スパンが不正", 2, scaled.first().spanUnits)
+    }
+
+    @Test
+    fun scaleGanttBars_emptyInput_returnsEmpty() {
+        val scaled = scaleGanttBars(
+            bars = emptyList(),
+            scale = GanttScale.Month,
+        )
+
+        assertTrue("空入力では空配列を返すべき", scaled.isEmpty())
+    }
+
+    @Test
+    fun calculateScaleUnitCount_boundaryValues_handlesCorrectly() {
+        assertEquals("0日以下は最低1ユニットを返すべき", 1, calculateScaleUnitCount(0, GanttScale.Day))
+        assertEquals("7日を週表示したときは1ユニット", 1, calculateScaleUnitCount(7, GanttScale.Week))
+        assertEquals("8日を週表示したときは2ユニット", 2, calculateScaleUnitCount(8, GanttScale.Week))
+        assertEquals("30日を月表示したときは1ユニット", 1, calculateScaleUnitCount(30, GanttScale.Month))
+        assertEquals("31日を月表示したときは2ユニット", 2, calculateScaleUnitCount(31, GanttScale.Month))
+    }
+
 }

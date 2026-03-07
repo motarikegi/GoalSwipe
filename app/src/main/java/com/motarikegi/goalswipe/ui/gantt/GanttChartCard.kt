@@ -1,6 +1,7 @@
 package com.motarikegi.goalswipe.ui.gantt
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,11 +9,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -27,7 +33,12 @@ fun GanttChartCard(
     windowEndExclusive: Long,
     modifier: Modifier = Modifier,
 ) {
-    val dayWidth = 18.dp
+    var selectedScale by rememberSaveable { mutableStateOf(GanttScale.Day) }
+    val unitWidth = when (selectedScale) {
+        GanttScale.Day -> 18.dp
+        GanttScale.Week -> 28.dp
+        GanttScale.Month -> 36.dp
+    }
     val scrollState = rememberScrollState()
     val visibleTasks = remember(tasks, windowStart, windowEndExclusive) {
         filterGanttTasksInRange(tasks, windowStart, windowEndExclusive)
@@ -39,26 +50,44 @@ fun GanttChartCard(
             monthEndExclusive = windowEndExclusive,
         )
     }
+    val scaledBars = remember(bars, selectedScale) {
+        scaleGanttBars(bars, selectedScale)
+    }
     val totalDays = remember(windowStart, windowEndExclusive) {
         (((windowEndExclusive - windowStart) / DAY_MILLIS).toInt()).coerceAtLeast(1)
+    }
+    val totalUnits = remember(totalDays, selectedScale) {
+        calculateScaleUnitCount(totalDays, selectedScale)
     }
 
     Card(modifier = modifier) {
         Column(Modifier.padding(12.dp)) {
             Text(heading, style = MaterialTheme.typography.titleSmall)
-            if (bars.isEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+            ) {
+                GanttScale.entries.forEach { scale ->
+                    FilterChip(
+                        selected = selectedScale == scale,
+                        onClick = { selectedScale = scale },
+                        label = { Text(scale.label) },
+                    )
+                }
+            }
+            if (scaledBars.isEmpty()) {
                 Text("表示できる期間データがありません", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 return@Column
             }
             Column(Modifier.horizontalScroll(scrollState)) {
-                bars.forEach { bar ->
+                scaledBars.forEach { bar ->
                     Column(Modifier.padding(vertical = 4.dp)) {
                         Text(bar.title, style = MaterialTheme.typography.bodySmall)
                         Row {
-                            Spacer(Modifier.width(dayWidth * bar.startDayIndex))
+                            Spacer(Modifier.width(unitWidth * bar.startUnitIndex))
                             LinearProgressIndicator(
                                 progress = { 1f },
-                                modifier = Modifier.width(dayWidth * bar.spanDays),
+                                modifier = Modifier.width(unitWidth * bar.spanUnits),
                                 color = MaterialTheme.colorScheme.primary,
                                 trackColor = Color.Transparent,
                             )
@@ -66,7 +95,7 @@ fun GanttChartCard(
                     }
                 }
                 Text(
-                    "表示範囲: ${formatDate(windowStart)} - ${formatDate(windowEndExclusive - 1)}（${totalDays}日）",
+                    "表示範囲: ${formatDate(windowStart)} - ${formatDate(windowEndExclusive - 1)}（${totalDays}日 / ${selectedScale.label}表示:${totalUnits}）",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
