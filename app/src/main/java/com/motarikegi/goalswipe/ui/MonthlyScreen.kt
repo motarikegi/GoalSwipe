@@ -285,13 +285,14 @@ private fun WbsTimelineBar(
     ) {
         if (span != null) {
             val left = span.startFraction.coerceIn(0f, 1f)
-            val width = (span.endFraction - span.startFraction).coerceIn(0f, 1f)
+            val widthFraction = (span.endFraction - span.startFraction).coerceIn(0f, 1f)
             val barStart: Dp = maxWidth * left
+            val barWidth: Dp = maxWidth * widthFraction
 
             Box(
                 Modifier
                     .padding(start = barStart)
-                    .fillMaxWidth(width)
+                    .width(barWidth)
                     .height(8.dp)
                     .background(barColor)
             )
