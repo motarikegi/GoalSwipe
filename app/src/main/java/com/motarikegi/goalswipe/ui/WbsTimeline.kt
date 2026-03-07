@@ -43,8 +43,14 @@ fun computeTimelineSpan(
     val rawStart = ((clampedStart - monthStartMillis) / total).coerceIn(0f, FULL_FRACTION)
     val rawEnd = ((clampedEnd - monthStartMillis) / total).coerceIn(0f, FULL_FRACTION)
 
-    val adjustedEnd = max(rawEnd, (rawStart + MIN_VISIBLE_FRACTION).coerceAtMost(FULL_FRACTION))
-    return TimelineSpan(startFraction = rawStart, endFraction = adjustedEnd)
+    var adjustedStart = rawStart
+    var adjustedEnd = max(rawEnd, (adjustedStart + MIN_VISIBLE_FRACTION).coerceAtMost(FULL_FRACTION))
+    if (adjustedEnd - adjustedStart < MIN_VISIBLE_FRACTION && adjustedEnd >= FULL_FRACTION) {
+        adjustedStart = (FULL_FRACTION - MIN_VISIBLE_FRACTION).coerceAtLeast(0f)
+        adjustedEnd = FULL_FRACTION
+    }
+
+    return TimelineSpan(startFraction = adjustedStart, endFraction = adjustedEnd)
 }
 
 fun calculateMilestoneProgress(tasks: List<TaskEntity>): MilestoneProgress {

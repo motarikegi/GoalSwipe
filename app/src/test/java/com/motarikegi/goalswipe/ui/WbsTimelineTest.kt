@@ -66,6 +66,20 @@ class WbsTimelineTest {
     }
 
     @Test
+    fun computeTimelineSpan_月末一点でも可視幅を確保する() {
+        val span = computeTimelineSpan(
+            startMillis = 2_000L,
+            endMillis = 2_000L,
+            monthStartMillis = 1_000L,
+            monthEndMillis = 2_000L,
+        )
+
+        assertNotNull(span)
+        assertEquals(0.99f, span!!.startFraction, 0.0001f)
+        assertEquals(1f, span.endFraction, 0.0001f)
+    }
+
+    @Test
     fun computeTimelineSpan_月範囲が不正ならnull() {
         val span = computeTimelineSpan(
             startMillis = 1_000L,
