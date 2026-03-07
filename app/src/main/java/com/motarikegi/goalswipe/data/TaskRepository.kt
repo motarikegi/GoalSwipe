@@ -44,6 +44,8 @@ import java.time.Instant
 import com.motarikegi.goalswipe.domain.PriorityClassifier
 import com.motarikegi.goalswipe.domain.WeeklyThemeCompassAllocator
 
+private const val MIN_WEEKLY_THEME_PRIORITY = 1
+
 class TaskRepository(private val db: AppDatabase) {
     private val goalDao: GoalDao = db.goalDao()
     private val taskDao: TaskDao = db.taskDao()
@@ -392,7 +394,15 @@ class TaskRepository(private val db: AppDatabase) {
         return existing?.id ?: guidelineDao.upsertGuideline(WeeklyGuidelineEntity(weekStart = weekStart))
     }
     suspend fun upsertWeeklyTheme(guidelineId: Long, title: String, priority: Int = 1, tagsCsv: String? = null, notes: String? = null) =
-        guidelineDao.upsertTheme(WeeklyThemeEntity(guidelineId = guidelineId, title = title, priority = priority, tagsCsv = tagsCsv, notes = notes))
+        guidelineDao.upsertTheme(
+            WeeklyThemeEntity(
+                guidelineId = guidelineId,
+                title = title,
+                priority = priority.coerceAtLeast(MIN_WEEKLY_THEME_PRIORITY),
+                tagsCsv = tagsCsv,
+                notes = notes,
+            )
+        )
 
     suspend fun replaceWeeklyTheme(weekStart: Long, title: String, tagsCsv: String? = null, notes: String? = null): Long =
         db.withTransaction {
@@ -418,7 +428,10 @@ class TaskRepository(private val db: AppDatabase) {
         compassDao.deleteByWeek(weekStart)
     }
 
-    suspend fun updateWeeklyTheme(theme: WeeklyThemeEntity) = guidelineDao.upsertTheme(theme.copy(priority = 1))
+    suspend fun updateWeeklyTheme(theme: WeeklyThemeEntity) =
+        guidelineDao.upsertTheme(
+            theme.copy(priority = theme.priority.coerceAtLeast(MIN_WEEKLY_THEME_PRIORITY))
+        )
     suspend fun deleteWeeklyTheme(theme: WeeklyThemeEntity) = guidelineDao.deleteTheme(theme)
 
     // Compass
