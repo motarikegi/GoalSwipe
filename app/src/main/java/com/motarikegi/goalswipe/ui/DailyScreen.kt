@@ -14,6 +14,7 @@
 package com.motarikegi.goalswipe.ui
 
 import android.app.TimePickerDialog
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -38,6 +39,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
 import com.motarikegi.goalswipe.data.entity.TaskEntity
+import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.pref.UserPrefs
 import com.motarikegi.goalswipe.ui.gantt.GanttChartCard
 import com.motarikegi.goalswipe.ui.gantt.GanttTaskInput
@@ -52,7 +54,29 @@ fun DailyScreen(
 ) {
     val context = LocalContext.current
     val weekStart = remember(context) { weekStartMillis(context) }
+    val monthStart = remember { dailyMonthStartMillis() }
+    var monthlyPlanId by remember { mutableStateOf<Long?>(null) }
     val goals by viewModel.goals.collectAsState(initial = emptyList())
+    LaunchedEffect(monthStart) {
+        runCatching { viewModel.ensureMonthlyPlan(monthStart) }
+            .onSuccess {
+                monthlyPlanId = it
+            }
+            .onFailure { t ->
+                Log.e("GoalSwipe", "Daily ensureMonthlyPlan failed", t)
+            }
+    }
+    val milestones: State<List<MonthlyMilestoneEntity>> =
+        produceState(initialValue = emptyList(), key1 = monthlyPlanId) {
+            if (monthlyPlanId != null) {
+                try {
+                    viewModel.observeMilestones(monthlyPlanId!!).collect { value = it }
+                } catch (t: Throwable) {
+                    Log.e("GoalSwipe", "Daily observeMilestones failed", t)
+                    value = emptyList()
+                }
+            }
+        }
     val archivedGoals by viewModel.archivedGoals.collectAsState(initial = emptyList())
     val tasks by viewModel.pendingTasks.collectAsState(initial = emptyList())
     val weeklyGoals by viewModel.weeklyGoals(weekStart).collectAsState(initial = emptyList())
@@ -74,9 +98,20 @@ fun DailyScreen(
             set(Calendar.MILLISECOND, 0)
             add(Calendar.DAY_OF_MONTH, 1)
         }.timeInMillis
-        tasks.filter { t ->
-            t.dueDate == null || t.dueDate < tomorrowStart
-        }
+        todayCandidateTasks(tasks = tasks, tomorrowStartMillis = tomorrowStart)
+    }
+    val todayMilestoneTasks = remember(tasks, milestones.value) {
+        val tomorrowStart = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_MONTH, 1)
+        }.timeInMillis
+        val related = milestoneRelatedTasks(tasks, milestoneGoalIds(milestones.value))
+        todayCandidateTasks(related, tomorrowStart)
+            .sortedBy { it.dueDate ?: Long.MAX_VALUE }
+            .take(5)
     }
     val weekEndExclusive = remember(weekStart) { weekStart + 7L * 24L * 60L * 60L * 1000L }
     val weeklyGanttTasks = remember(tasks) {
@@ -133,6 +168,27 @@ fun DailyScreen(
             TextButton(onClick = { showHelp = true }) { Text("ヘルプ") }
         }
         HorizontalDivider()
+        if (todayMilestoneTasks.isNotEmpty()) {
+            Text(
+                "今日のマイルストーン関連タスク",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+            )
+            todayMilestoneTasks.forEach { t ->
+                val goalTitle = goals.firstOrNull { it.id == t.goalId }?.title ?: "未設定ゴール"
+                ListItem(
+                    headlineContent = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = {
+                        Text(
+                            "マイルストーン: $goalTitle / 期限: ${formatDate(t.dueDate) ?: "未設定"}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    trailingContent = { Checkbox(checked = false, onCheckedChange = { viewModel.completeTask(t.id) }) }
+                )
+                HorizontalDivider()
+            }
+        }
         GanttChartCard(
             heading = "今週タスク（ガント表示）",
             tasks = weeklyGanttTasks,
@@ -287,6 +343,16 @@ fun DailyScreen(
             onDismiss = { showCompletedHistory = false },
         )
     }
+}
+
+private fun dailyMonthStartMillis(): Long {
+    val cal = Calendar.getInstance()
+    cal.set(Calendar.DAY_OF_MONTH, 1)
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    return cal.timeInMillis
 }
 
 @Composable
@@ -811,4 +877,3 @@ private fun showTimePickerDialog(
         true
     ).show()
 }
-

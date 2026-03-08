@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
@@ -44,6 +45,7 @@ fun MonthlyScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onOpenMilestoneManager: (() -> Unit)? = null,
+    onOpenMilestoneDetail: ((Long) -> Unit)? = null,
 ) {
     val monthStart = remember { monthStartMillis() }
     var planId by remember { mutableStateOf<Long?>(null) }
@@ -200,11 +202,19 @@ fun MonthlyScreen(
                     item(key = "milestone-group-${milestone.id}") {
                         val startLabel = milestone.startDate?.let { formatDate(it) } ?: "未設定"
                         val dueLabel = milestone.dueDate?.let { formatDate(it) } ?: "未設定"
-                        Text(
-                            "${milestone.title} (${linkedTasks.size}件)  開始: $startLabel / 期限: $dueLabel",
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "${milestone.title} (${linkedTasks.size}件)  開始: $startLabel / 期限: $dueLabel",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (onOpenMilestoneDetail != null) {
+                                TextButton(onClick = { onOpenMilestoneDetail(milestone.id) }) { Text("詳細") }
+                            }
+                        }
                     }
                     if (linkedTasks.isEmpty()) {
                         item(key = "milestone-empty-${milestone.id}") {

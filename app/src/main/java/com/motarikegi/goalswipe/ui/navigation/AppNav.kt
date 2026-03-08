@@ -23,6 +23,7 @@ import com.motarikegi.goalswipe.ui.RolesScreen
 import com.motarikegi.goalswipe.ui.WeeklyBoardScreen
 import com.motarikegi.goalswipe.ui.MonthlyScreen
 import com.motarikegi.goalswipe.ui.MilestoneManagerScreen
+import com.motarikegi.goalswipe.ui.MilestoneDetailScreen
 
 object Routes {
     const val Setup = "setup"
@@ -33,6 +34,9 @@ object Routes {
     const val Daily = "daily"
     const val Review = "review"
     const val Roles = "roles"
+    const val MilestoneDetail = "milestoneDetail"
+
+    fun milestoneDetailRoute(milestoneId: Long): String = "$MilestoneDetail/$milestoneId"
 }
 
 @Composable
@@ -61,7 +65,8 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
             MonthlyScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                onOpenMilestoneManager = { navController.navigate(Routes.Milestones) }
+                onOpenMilestoneManager = { navController.navigate(Routes.Milestones) },
+                onOpenMilestoneDetail = { milestoneId -> navController.navigate(Routes.milestoneDetailRoute(milestoneId)) }
             )
         }
         composable(Routes.Milestones) {
@@ -69,6 +74,18 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() }
             )
+        }
+        composable("${Routes.MilestoneDetail}/{milestoneId}") { backStackEntry ->
+            val milestoneId = backStackEntry.arguments?.getString("milestoneId")?.toLongOrNull()
+            if (milestoneId != null) {
+                MilestoneDetailScreen(
+                    viewModel = viewModel,
+                    milestoneId = milestoneId,
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                PlaceholderScreen(title = "マイルストーン詳細")
+            }
         }
         composable(Routes.Daily) {
             Scaffold(
@@ -122,4 +139,3 @@ private fun PlaceholderScreen(title: String) {
         Text(text = "$title（準備中）", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier)
     }
 }
-
