@@ -122,7 +122,7 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 
-    // Franklin additions
+    // 週間運用向けの拡張項目
 
     fun updateTask(task: TaskEntity) {
         viewModelScope.launch {
