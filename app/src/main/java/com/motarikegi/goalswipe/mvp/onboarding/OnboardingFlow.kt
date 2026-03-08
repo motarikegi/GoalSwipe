@@ -47,7 +47,7 @@ fun OnboardingFlow(
 }
 
 @Composable private fun StepHeader(step: Int) {
-    val titles = listOf("価値観", "役割", "今週の指針", "日次タスク")
+    val titles = listOf("大事にしたいこと", "生活領域", "今週のフォーカス", "日次タスク")
     Text("オンボーディング", style = MaterialTheme.typography.titleLarge)
     Spacer(Modifier.height(6.dp))
     AssistChip(onClick = {}, label = { Text("${step+1}/4 ${titles[step.coerceIn(0,3)]}") })
@@ -56,7 +56,7 @@ fun OnboardingFlow(
 @Composable private fun HelpDialog(onDismiss: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text("ヒント") },
-        text = { Column { Text("・価値観→指針→ロール→日次の順に設定") ; Text("・ロール最優先を日次へ配分→実施時間") } },
+        text = { Column { Text("・大事にしたいこと→生活領域→今週のフォーカス→日次の順に設定") ; Text("・生活領域フォーカスを日次へ配分→実施時間") } },
         confirmButton = { TextButton(onClick = onDismiss) { Text("閉じる") } }
     )
 }
@@ -68,7 +68,7 @@ fun OnboardingFlow(
 @Composable private fun StepValues(onHelp: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            Text("価値観", style = MaterialTheme.typography.titleMedium)
+            Text("大事にしたいこと", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = true, onClick = {}, label = { Text("成長") })
@@ -76,7 +76,7 @@ fun OnboardingFlow(
                 FilterChip(selected = false, onClick = {}, label = { Text("健康") })
             }
             Spacer(Modifier.height(8.dp))
-            ContextHelpChip("価値観の選び方", onHelp)
+            ContextHelpChip("大事にしたいことの選び方", onHelp)
         }
     }
 }
@@ -84,7 +84,7 @@ fun OnboardingFlow(
 @Composable private fun StepRoles(onHelp: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            Text("役割", style = MaterialTheme.typography.titleMedium)
+            Text("生活領域", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = true, onClick = {}, label = { Text("開発") })
@@ -92,7 +92,7 @@ fun OnboardingFlow(
                 FilterChip(selected = false, onClick = {}, label = { Text("学習") })
             }
             Spacer(Modifier.height(8.dp))
-            ContextHelpChip("ロール最優先の決め方", onHelp)
+            ContextHelpChip("生活領域フォーカスの決め方", onHelp)
         }
     }
 }
@@ -100,11 +100,11 @@ fun OnboardingFlow(
 @Composable private fun StepWeeklyGuideline(onHelp: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            Text("今週の指針", style = MaterialTheme.typography.titleMedium)
+            Text("今週のフォーカス", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Text("深い作業を1日2時間 / 家族時間の質向上 / 毎日30分の運動", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
-            ContextHelpChip("指針の作り方", onHelp)
+            ContextHelpChip("フォーカスの作り方", onHelp)
         }
     }
 }
