@@ -34,6 +34,7 @@ import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
 import com.motarikegi.goalswipe.ui.gantt.GanttChartCard
 import com.motarikegi.goalswipe.ui.gantt.GanttTaskInput
+import com.motarikegi.goalswipe.ui.gantt.formatDate
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
 
@@ -244,18 +245,7 @@ private fun MonthlyGanttChart(
     monthEndExclusive: Long,
     modifier: Modifier = Modifier,
 ) {
-
-    val dayWidth = 18.dp
-    val scrollState = rememberScrollState()
-    val bars = remember(tasks, milestones, monthStart, monthEndExclusive) {
-        val taskInputs = tasks.map {
-            GanttTaskInput(
-                id = it.id,
-                title = "[Task] ${it.title}",
-                startAt = it.start ?: it.createdAt,
-                endAt = it.dueDate ?: it.end ?: it.start ?: it.createdAt,
-            )
-        }
+    val ganttTasks = remember(tasks, milestones) {
         val milestoneInputs = milestones.map {
             GanttTaskInput(
                 id = -it.id,
@@ -264,47 +254,15 @@ private fun MonthlyGanttChart(
                 endAt = it.dueDate ?: it.startDate,
             )
         }
-        buildGanttBars(
-            tasks = taskInputs + milestoneInputs,
-            monthStart = monthStart,
-            monthEndExclusive = monthEndExclusive,
-        )
-    }
-    val totalDays = remember(monthStart, monthEndExclusive) {
-        (((monthEndExclusive - monthStart) / (24L * 60L * 60L * 1000L)).toInt()).coerceAtLeast(1)
-    }
-
-    Card(modifier = modifier) {
-        Column(Modifier.padding(12.dp)) {
-            Text("WBS（ガント表示）", style = MaterialTheme.typography.titleSmall)
-            if (bars.isEmpty()) {
-                Text("表示できる期間データがありません", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                return@Column
-            }
-            Column(Modifier.horizontalScroll(scrollState)) {
-                bars.forEach { bar ->
-                    Column(Modifier.padding(vertical = 4.dp)) {
-                        Text(bar.title, style = MaterialTheme.typography.bodySmall)
-                        Row {
-                            Spacer(Modifier.width(dayWidth * bar.startDayIndex))
-                            LinearProgressIndicator(
-                                progress = 1f,
-                                modifier = Modifier.width(dayWidth * bar.spanDays),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = Color.Transparent,
-                            )
-                        }
-                    }
-                }
-                Text(
-                    "表示範囲: ${formatDate(monthStart)} - ${formatDate(monthEndExclusive - 1)}（${totalDays}日）",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-
+        val taskInputs = tasks.map {
+            GanttTaskInput(
+                id = it.id,
+                title = "[Task] ${it.title}",
+                startAt = it.start ?: it.createdAt,
+                endAt = it.dueDate ?: it.end ?: it.start ?: it.createdAt,
+            )
         }
+        milestoneInputs + taskInputs
     }
 
     GanttChartCard(
