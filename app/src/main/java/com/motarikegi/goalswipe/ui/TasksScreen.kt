@@ -172,7 +172,15 @@ private fun Content(
             modifier = modifier.fillMaxSize().padding(padding),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = "まだタスクがありません")
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = "まだタスクがありません")
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "右下の追加ボタンからタスクを作成できます",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     } else if (state.goals.isEmpty()) {
         LazyColumn(modifier = modifier.fillMaxSize().padding(padding)) {
@@ -181,15 +189,10 @@ private fun Content(
                 val due = formatDate(task.dueDate ?: task.end)
                 var menuExpanded by remember { mutableStateOf(false) }
                 ListItem(
+                    modifier = Modifier.clickable { onEditClick(task) },
                     headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = {
-                        val secondary = buildString {
-                            if (!task.note.isNullOrBlank()) append(task.note)
-                            if (due != null) {
-                                if (isNotEmpty()) append("  ・  ")
-                                append("期限: ")
-                            }
-                        }
+                        val secondary = buildTaskSecondaryText(task.note, start, due)
                         if (secondary.isNotBlank()) {
                             Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -247,15 +250,10 @@ private fun Content(
                         val due = formatDate(task.dueDate ?: task.end)
                         var menuExpanded by remember { mutableStateOf(false) }
                         ListItem(
+                            modifier = Modifier.clickable { onEditClick(task) },
                             headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
-                                val secondary = buildString {
-                                    if (!task.note.isNullOrBlank()) append(task.note)
-                                    if (due != null) {
-                                        if (isNotEmpty()) append("  ・  ")
-                                        append("期限: ")
-                                    }
-                                }
+                                val secondary = buildTaskSecondaryText(task.note, start, due)
                                 if (secondary.isNotBlank()) {
                                     Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -293,6 +291,24 @@ private fun Content(
                     }
                 }
             }
+        }
+    }
+}
+
+internal fun buildTaskSecondaryText(note: String?, startDate: String?, dueDate: String?): String {
+    return buildString {
+        if (!note.isNullOrBlank()) {
+            append(note)
+        }
+        if (!startDate.isNullOrBlank()) {
+            if (isNotEmpty()) append("  ・  ")
+            append("開始: ")
+            append(startDate)
+        }
+        if (!dueDate.isNullOrBlank()) {
+            if (isNotEmpty()) append("  ・  ")
+            append("期限: ")
+            append(dueDate)
         }
     }
 }
@@ -558,7 +574,6 @@ private fun formatDate(millis: Long?): String? {
         null
     }
 }
-
 
 
 
