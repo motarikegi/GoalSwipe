@@ -45,6 +45,8 @@ import com.motarikegi.goalswipe.domain.PriorityClassifier
 import com.motarikegi.goalswipe.domain.WeeklyThemeCompassAllocator
 
 private const val MIN_WEEKLY_THEME_PRIORITY = 1
+private const val MIN_SUPPORTED_DATE_MILLIS = 0L
+private const val MAX_SUPPORTED_DATE_MILLIS = 4102444800000L // 2100-01-01T00:00:00Z
 
 class TaskRepository(private val db: AppDatabase) {
     private val goalDao: GoalDao = db.goalDao()
@@ -84,8 +86,12 @@ class TaskRepository(private val db: AppDatabase) {
         kotlinx.coroutines.flow.combine(taskDao.observeCompleted(), activeGoalIdsFlow()) { tasks, activeGoalIds ->
             tasks.filter { it.goalId in activeGoalIds }
         }
-    suspend fun upsertTask(task: TaskEntity): Long = taskDao.upsert(task)
+    suspend fun upsertTask(task: TaskEntity): Long {
+        validateTaskSchedule(startAt = task.start, endAt = task.end, dueDate = task.dueDate)
+        return taskDao.upsert(task)
+    }
     suspend fun upsertTaskClassified(task: TaskEntity): Long {
+        validateTaskSchedule(startAt = task.start, endAt = task.end, dueDate = task.dueDate)
         val dueAt = task.dueDate?.let { Instant.ofEpochMilli(it) }
         val res = PriorityClassifier.classify(
             urgency = task.urgency,
@@ -98,6 +104,7 @@ class TaskRepository(private val db: AppDatabase) {
         return taskDao.upsert(save)
     }
     suspend fun deleteTask(task: TaskEntity) = taskDao.delete(task)
+
 
     fun observeTotalXp(): Flow<Int> = taskDao.observeTotalXp().map { it ?: 0 }
 
@@ -570,3 +577,20 @@ class TaskRepository(private val db: AppDatabase) {
         return Breadcrumb(goal?.title, mission?.title, null)
     }
 }
+
+internal fun validateTaskSchedule(startAt: Long?, endAt: Long?, dueDate: Long?) {
+    val effectiveEnd = endAt ?: dueDate
+    validateDateMillisRange(startAt, "startAt")
+    validateDateMillisRange(effectiveEnd, "endAt")
+    if (startAt != null && effectiveEnd != null && startAt > effectiveEnd) {
+        throw IllegalArgumentException("startAt must be earlier than or equal to endAt")
+    }
+}
+
+private fun validateDateMillisRange(value: Long?, fieldName: String) {
+    if (value == null) return
+    require(value in MIN_SUPPORTED_DATE_MILLIS..MAX_SUPPORTED_DATE_MILLIS) {
+        "$fieldName must be between $MIN_SUPPORTED_DATE_MILLIS and $MAX_SUPPORTED_DATE_MILLIS"
+    }
+}
+
