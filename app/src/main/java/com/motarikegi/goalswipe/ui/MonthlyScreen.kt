@@ -1,44 +1,36 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.motarikegi.goalswipe.ui
 
-import android.util.Log
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.motarikegi.goalswipe.R
 import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.TaskEntity
-import com.motarikegi.goalswipe.ui.gantt.GanttChartCard
-import com.motarikegi.goalswipe.ui.gantt.GanttTaskInput
-import com.motarikegi.goalswipe.ui.gantt.formatDate
+import com.motarikegi.goalswipe.ui.gantt.GanttRow
+import com.motarikegi.goalswipe.ui.gantt.GanttRowType
 import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
-import java.util.Calendar
+import com.motarikegi.goalswipe.ui.viewmodel.MonthlyUiState
+import com.motarikegi.goalswipe.ui.viewmodel.MilestoneWithTasks
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import androidx.compose.ui.tooling.preview.Preview
+import com.motarikegi.goalswipe.ui.theme.GoalSwipeTheme
 
 @Composable
 fun MonthlyScreen(
@@ -46,210 +38,99 @@ fun MonthlyScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     topBarActions: @Composable RowScope.() -> Unit = {},
+    onOpenMilestoneManager: (() -> Unit)? = null,
 ) {
-    val monthStart = remember { monthStartMillis() }
-    var planId by remember { mutableStateOf<Long?>(null) }
-    var loadError by remember { mutableStateOf<String?>(null) }
+    val uiState by viewModel.monthlyUiState.collectAsState()
+    val filterOpenOnly by viewModel.filterOpenOnly.collectAsState()
+    val filterDueThisMonthOnly by viewModel.filterDueThisMonthOnly.collectAsState()
 
-    LaunchedEffect(monthStart) {
-        runCatching { viewModel.ensureMonthlyPlan(monthStart) }
-            .onSuccess {
-                planId = it
-                loadError = null
-            }
-            .onFailure { t ->
-                Log.e("GoalSwipe", "MonthlyScreen ensureMonthlyPlan failed", t)
-                loadError = t.message ?: t.javaClass.simpleName
-            }
-    }
+    MonthlyScreenContent(
+        uiState = uiState,
+        openOnly = filterOpenOnly,
+        onOpenOnlyChange = viewModel::setFilterOpenOnly,
+        dueThisMonthOnly = filterDueThisMonthOnly,
+        onDueThisMonthOnlyChange = viewModel::setFilterDueThisMonthOnly,
+        onBack = onBack,
+        onOpenMilestoneManager = onOpenMilestoneManager,
+        topBarActions = topBarActions,
+        modifier = modifier
+    )
+}
 
-    val milestones: State<List<MonthlyMilestoneEntity>> =
-        produceState(initialValue = emptyList(), key1 = planId) {
-            if (planId != null) {
-                try {
-                    viewModel.observeMilestones(planId!!).collect { value = it }
-                    loadError = null
-                } catch (t: Throwable) {
-                    Log.e("GoalSwipe", "MonthlyScreen observeMilestones failed", t)
-                    loadError = t.message ?: t.javaClass.simpleName
-                    value = emptyList()
-                }
-            } else {
-                value = emptyList()
-            }
-        }
-
-    val goals = viewModel.goals.collectAsState(initial = emptyList())
-    val pendingTasks = viewModel.pendingTasks.collectAsState(initial = emptyList())
-    val completedTasks = viewModel.completedTasks.collectAsState(initial = emptyList())
-    val activeGoalIds = remember(goals.value) { goals.value.map { it.id }.toSet() }
-    val visibleMilestones = remember(milestones.value, activeGoalIds) {
-        milestones.value.filter { it.goalId == null || it.goalId in activeGoalIds }
-    }
-
-    val monthEnd = remember(monthStart) {
-        Calendar.getInstance().apply {
-            timeInMillis = monthStart
-            add(Calendar.MONTH, 1)
-        }.timeInMillis
-    }
-
-    val milestoneScheduleByGoalId = remember(visibleMilestones) {
-        visibleMilestones.mapNotNull { milestone ->
-            milestone.goalId?.let { it to (milestone.startDate to milestone.dueDate) }
-        }.toMap()
-    }
-
-    var openOnly by remember { mutableStateOf(true) }
-    var dueThisMonthOnly by remember { mutableStateOf(false) }
-
-    val sourceTasks = remember(
-        pendingTasks.value,
-        completedTasks.value,
-        openOnly,
-    ) {
-        if (openOnly) {
-            pendingTasks.value
-        } else {
-            (pendingTasks.value + completedTasks.value).distinctBy { it.id }
-        }
-    }
-
-    val linkedTasksByMilestoneId = remember(
-        sourceTasks,
-        visibleMilestones,
-        dueThisMonthOnly,
-        monthStart,
-        monthEnd,
-    ) {
-        visibleMilestones.associate { milestone ->
-            val fallbackDueDate = milestone.dueDate
-            val linkedTasks = sourceTasks
-                .filter { task ->
-                    isTaskLinkedToMilestone(task, milestone) &&
-                        (!dueThisMonthOnly || overlapsMonth(task, fallbackDueDate, monthStart, monthEnd))
-                }
-                .sortedWith(
-                    compareBy<TaskEntity> { taskSortAnchor(it, fallbackDueDate) == null }
-                        .thenBy { taskSortAnchor(it, fallbackDueDate) ?: Long.MAX_VALUE }
-                        .thenBy { it.id }
-                )
-            milestone.id to linkedTasks
-        }
-    }
-
-    val displayTasks = remember(visibleMilestones, linkedTasksByMilestoneId, milestoneScheduleByGoalId) {
-        visibleMilestones
-            .flatMap { milestone ->
-                linkedTasksByMilestoneId[milestone.id].orEmpty().map { task ->
-                    val schedule = milestoneScheduleByGoalId[task.goalId]
-                    task.copy(
-                        start = task.start ?: schedule?.first ?: milestone.startDate,
-                        dueDate = task.dueDate ?: task.end ?: schedule?.second ?: milestone.dueDate,
-                    )
-                }
-            }
-            .distinctBy { it.id }
-    }
-
+@Composable
+fun MonthlyScreenContent(
+    uiState: MonthlyUiState,
+    openOnly: Boolean,
+    onOpenOnlyChange: (Boolean) -> Unit,
+    dueThisMonthOnly: Boolean,
+    onDueThisMonthOnlyChange: (Boolean) -> Unit,
+    onBack: (() -> Unit)?,
+    onOpenMilestoneManager: (() -> Unit)?,
+    topBarActions: @Composable RowScope.() -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("月間プラン", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
-                actions = {
-                    topBarActions()
-                }
+            MonthlyTopBar(
+                onBack = onBack,
+                onOpenMilestoneManager = onOpenMilestoneManager,
+                actions = topBarActions
             )
         }
     ) { padding ->
-        LazyColumn(modifier = modifier.fillMaxSize().padding(padding)) {
-            loadError?.let { error ->
-                item {
-                    Card(modifier = Modifier.padding(8.dp)) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text("月間データの読み込みでエラーが発生しました。", color = MaterialTheme.colorScheme.error)
-                            Spacer(Modifier.padding(vertical = 3.dp))
-                            Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
+        LazyColumn(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            uiState.loadError?.let { error ->
+                item { ErrorMessage(error) }
             }
 
             item {
-                Text(
-                    "マイルストーン別タスク",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(8.dp)
+                SectionHeader(stringResource(R.string.monthly_gantt_chart_header))
+            }
+
+            item {
+                GanttChartSection(
+                    rows = uiState.ganttRows,
+                    dayCount = uiState.dayCount
                 )
             }
+
             item {
-                if (displayTasks.isEmpty()) {
-                    Text(
-                        "表示できる期間データがありません。開始日/期限を設定してください。",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                } else {
-                    MonthlyGanttChart(
-                        tasks = displayTasks,
-                        monthStart = monthStart,
-                        monthEndExclusive = monthEnd,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
-            item {
-                Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = openOnly, onClick = { openOnly = !openOnly }, label = { Text("未完了のみ") })
-                    FilterChip(selected = dueThisMonthOnly, onClick = { dueThisMonthOnly = !dueThisMonthOnly }, label = { Text("今月期限のみ") })
-                }
+                SectionHeader(stringResource(R.string.monthly_milestone_tasks_header))
             }
 
-            if (visibleMilestones.isEmpty()) {
+            item {
+                FilterSection(
+                    openOnly = openOnly,
+                    onOpenOnlyChange = onOpenOnlyChange,
+                    dueThisMonthOnly = dueThisMonthOnly,
+                    onDueThisMonthOnlyChange = onDueThisMonthOnlyChange
+                )
+            }
+
+            if (uiState.milestones.isEmpty() && !uiState.isLoading) {
                 item {
-                    Text(
-                        "マイルストーンがありません。「管理」から追加してください。",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
+                    EmptyStateMessage(stringResource(R.string.monthly_empty_milestones))
                 }
             } else {
-                visibleMilestones.forEach { milestone ->
-                    val linkedTasks = linkedTasksByMilestoneId[milestone.id].orEmpty()
-                    item(key = "milestone-group-${milestone.id}") {
-                        val startLabel = milestone.startDate?.let { formatDate(it) } ?: "未設定"
-                        val dueLabel = milestone.dueDate?.let { formatDate(it) } ?: "未設定"
-                        Text(
-                            "${milestone.title} (${linkedTasks.size}件)  開始: $startLabel / 期限: $dueLabel",
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
+                uiState.milestones.forEach { milestoneWithTasks ->
+                    stickyHeader(key = "milestone-header-${milestoneWithTasks.milestone.id}") {
+                        MilestoneHeader(milestoneWithTasks)
                     }
-                    if (linkedTasks.isEmpty()) {
-                        item(key = "milestone-empty-${milestone.id}") {
-                            Text(
-                                "該当タスクなし",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 20.dp, end = 12.dp, bottom = 8.dp)
-                            )
+
+                    if (milestoneWithTasks.tasks.isEmpty()) {
+                        item(key = "milestone-empty-${milestoneWithTasks.milestone.id}") {
+                            EmptyStateMessage(stringResource(R.string.monthly_empty_tasks), Modifier.padding(start = 20.dp))
                         }
                     } else {
-                        items(linkedTasks, key = { "task-${milestone.id}-${it.id}" }) { task ->
-                            androidx.compose.material3.ListItem(
-                                headlineContent = { Text(task.title) },
-                                supportingContent = {
-                                    val schedule = milestoneScheduleByGoalId[task.goalId]
-                                    val effectiveStart = task.start ?: schedule?.first ?: milestone.startDate
-                                    val effectiveDue = task.dueDate ?: task.end ?: schedule?.second ?: milestone.dueDate
-                                    val dueLabel = effectiveDue?.let { formatDate(it) } ?: "未設定"
-                                    Text(
-                                        "開始: ${effectiveStart?.let { formatDate(it) } ?: "未設定"} / 期限: $dueLabel / 状態: ${taskStatusLabel(task)}",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                            )
-                            HorizontalDivider()
+                        items(
+                            items = milestoneWithTasks.tasks,
+                            key = { "task-${milestoneWithTasks.milestone.id}-${it.id}" }
+                        ) { task ->
+                            TaskListItem(task, milestoneWithTasks.milestone)
                         }
                     }
                 }
@@ -259,78 +140,260 @@ fun MonthlyScreen(
 }
 
 @Composable
-private fun MonthlyGanttChart(
-    tasks: List<TaskEntity>,
-    monthStart: Long,
-    monthEndExclusive: Long,
-    modifier: Modifier = Modifier,
+private fun MonthlyTopBar(
+    onBack: (() -> Unit)?,
+    onOpenMilestoneManager: (() -> Unit)?,
+    actions: @Composable RowScope.() -> Unit
 ) {
-    val ganttTasks = remember(tasks) {
-        tasks.map {
-            GanttTaskInput(
-                id = it.id,
-                title = it.title,
-                startAt = it.start ?: it.createdAt,
-                endAt = it.dueDate ?: it.end ?: it.start ?: it.createdAt,
-            )
+    TopAppBar(
+        title = { Text(stringResource(R.string.monthly_screen_title)) },
+        navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
+        actions = {
+            actions()
+            onOpenMilestoneManager?.let {
+                TextButton(onClick = it) { Text(stringResource(R.string.monthly_manage_button)) }
+            }
         }
-    }
-
-    GanttChartCard(
-        heading = "ガント（今月）",
-        tasks = ganttTasks,
-        windowStart = monthStart,
-        windowEndExclusive = monthEndExclusive,
-        modifier = modifier,
     )
 }
 
-private fun monthStartMillis(): Long {
-    val cal = Calendar.getInstance()
-    cal.set(Calendar.DAY_OF_MONTH, 1)
-    cal.set(Calendar.HOUR_OF_DAY, 0)
-    cal.set(Calendar.MINUTE, 0)
-    cal.set(Calendar.SECOND, 0)
-    cal.set(Calendar.MILLISECOND, 0)
-    return cal.timeInMillis
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)
+    )
 }
 
+@Composable
+private fun ErrorMessage(error: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        modifier = Modifier.padding(8.dp)
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(stringResource(R.string.monthly_error_load), color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(4.dp))
+            Text(error, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun EmptyStateMessage(message: String, modifier: Modifier = Modifier) {
+    Text(
+        text = message,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+}
+
+@Composable
+private fun FilterSection(
+    openOnly: Boolean,
+    onOpenOnlyChange: (Boolean) -> Unit,
+    dueThisMonthOnly: Boolean,
+    onDueThisMonthOnlyChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FilterChip(
+            selected = openOnly,
+            onClick = { onOpenOnlyChange(!openOnly) },
+            label = { Text(stringResource(R.string.monthly_filter_open_only)) }
+        )
+        FilterChip(
+            selected = dueThisMonthOnly,
+            onClick = { onDueThisMonthOnlyChange(!dueThisMonthOnly) },
+            label = { Text(stringResource(R.string.monthly_filter_due_this_month)) }
+        )
+    }
+}
+
+@Composable
+private fun GanttChartSection(
+    rows: List<GanttRow>,
+    dayCount: Int
+) {
+    if (rows.isEmpty()) {
+        EmptyStateMessage(stringResource(R.string.monthly_empty_gantt))
+    } else {
+        MonthlyGanttChart(
+            rows = rows,
+            dayCount = dayCount,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun MilestoneHeader(group: MilestoneWithTasks) {
+    val dueLabel = group.milestone.dueDate?.let { formatDate(it) } ?: stringResource(R.string.common_not_set)
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = "${group.milestone.title} (${group.tasks.size}件)  期限: $dueLabel",
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun TaskListItem(task: TaskEntity, milestone: MonthlyMilestoneEntity) {
+    ListItem(
+        headlineContent = { Text(task.title) },
+        supportingContent = {
+            val effectiveDue = task.dueDate ?: milestone.dueDate
+            val dueLabel = effectiveDue?.let { formatDate(it) } ?: stringResource(R.string.common_not_set)
+            val statusLabel = taskStatusLabel(task)
+            Text(
+                stringResource(R.string.monthly_task_info_format, dueLabel, statusLabel),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    )
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 8.dp))
+}
+
+@Composable
+private fun MonthlyGanttChart(
+    rows: List<GanttRow>,
+    dayCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    val dayWidth = 20.dp
+    val labelWidth = 130.dp
+    val chartWidth = dayWidth * dayCount
+    val scrollState = rememberScrollState()
+
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .padding(8.dp)
+                .horizontalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.width(labelWidth)) {
+                    Text(stringResource(R.string.monthly_gantt_label_column), style = MaterialTheme.typography.labelMedium)
+                }
+                Row(modifier = Modifier.width(chartWidth)) {
+                    repeat(dayCount) { i ->
+                        Box(modifier = Modifier.width(dayWidth), contentAlignment = Alignment.Center) {
+                            Text((i + 1).toString(), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+            rows.forEach { row ->
+                val isMilestone = row.rowType == GanttRowType.MILESTONE
+                val barColor = if (isMilestone) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                } else {
+                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)
+                }
+                
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.width(labelWidth)) {
+                        if (isMilestone) {
+                            AssistChip(onClick = {}, label = { Text("${row.label} (${row.taskCount})") })
+                        } else {
+                            Text(
+                                " - ${row.label}",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(chartWidth)
+                            .height(32.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(start = dayWidth * row.startDayIndex)
+                                .width(dayWidth * row.daySpan)
+                                .height(if (isMilestone) 24.dp else 16.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .align(Alignment.CenterStart)
+                                .background(barColor)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
+private fun formatDate(millis: Long): String {
+    val date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+    return date.format(dateFormatter)
+}
+
+@Composable
 private fun taskStatusLabel(task: TaskEntity): String {
-    if (task.isCompleted) return "完了"
+    if (task.isCompleted) return stringResource(R.string.monthly_task_status_completed)
     return when (task.status) {
-        "inprogress" -> "進行中"
-        "forwarded" -> "繰越"
-        else -> "未完了"
+        "inprogress" -> stringResource(R.string.monthly_task_status_inprogress)
+        "forwarded" -> stringResource(R.string.monthly_task_status_forwarded)
+        else -> stringResource(R.string.monthly_task_status_todo)
     }
 }
 
-private fun isTaskLinkedToMilestone(task: TaskEntity, milestone: MonthlyMilestoneEntity): Boolean {
-    val byGoal = milestone.goalId?.let { milestoneGoalId ->
-        task.goalId == milestoneGoalId || task.linkedGoalId == milestoneGoalId
-    } ?: false
-    val byRole = milestone.roleId?.let { milestoneRoleId ->
-        task.roleId == milestoneRoleId
-    } ?: false
-    return byGoal || byRole
-}
-
-private fun taskTimelineBounds(task: TaskEntity, fallbackDueDate: Long?): Pair<Long, Long>? {
-    val points = listOfNotNull(task.start, task.dueDate, task.end)
-    if (points.isNotEmpty()) {
-        return points.minOrNull()!! to points.maxOrNull()!!
+@Preview(showBackground = true)
+@Composable
+private fun MonthlyScreenContentPreview() {
+    GoalSwipeTheme {
+        MonthlyScreenContent(
+            uiState = MonthlyUiState(
+                milestones = listOf(
+                    MilestoneWithTasks(
+                        milestone = MonthlyMilestoneEntity(
+                            id = 1,
+                            monthlyPlanId = 1,
+                            goalId = null,
+                            roleId = null,
+                            startDate = null,
+                            title = "マイルストーン1",
+                            dueDate = System.currentTimeMillis()
+                        ),
+                        tasks = listOf(
+                            TaskEntity(id = 1, goalId = 1, title = "タスク1", isCompleted = false),
+                            TaskEntity(id = 2, goalId = 1, title = "タスク2", isCompleted = true)
+                        )
+                    )
+                ),
+                ganttRows = listOf(
+                    GanttRow(
+                        rowId = "ms-1",
+                        milestoneId = 1,
+                        taskId = null,
+                        label = "マイルストーン1",
+                        startDayIndex = 0,
+                        daySpan = 10,
+                        rowType = GanttRowType.MILESTONE,
+                        taskCount = 2
+                    )
+                ),
+                dayCount = 31
+            ),
+            openOnly = false,
+            onOpenOnlyChange = {},
+            dueThisMonthOnly = true,
+            onDueThisMonthOnlyChange = {},
+            onBack = {},
+            onOpenMilestoneManager = {},
+            topBarActions = {}
+        )
     }
-    return fallbackDueDate?.let { it to it }
-}
-
-private fun taskSortAnchor(task: TaskEntity, fallbackDueDate: Long?): Long? =
-    taskTimelineBounds(task, fallbackDueDate)?.first
-
-private fun overlapsMonth(
-    task: TaskEntity,
-    fallbackDueDate: Long?,
-    monthStart: Long,
-    monthEndExclusive: Long,
-): Boolean {
-    val bounds = taskTimelineBounds(task, fallbackDueDate) ?: return false
-    return bounds.second >= monthStart && bounds.first < monthEndExclusive
 }
