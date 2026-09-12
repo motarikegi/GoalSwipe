@@ -40,9 +40,13 @@ import com.motarikegi.goalswipe.data.model.GuidelineAllocationResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
-import java.util.Locale
 import java.time.Instant
 import com.motarikegi.goalswipe.domain.PriorityClassifier
+import com.motarikegi.goalswipe.domain.WeeklyThemeCompassAllocator
+
+private const val MIN_WEEKLY_THEME_PRIORITY = 1
+private const val MIN_SUPPORTED_DATE_MILLIS = 0L
+private const val MAX_SUPPORTED_DATE_MILLIS = 4102444800000L // 2100-01-01T00:00:00Z
 
 class TaskRepository(private val db: AppDatabase) {
     private val goalDao: GoalDao = db.goalDao()
@@ -62,6 +66,7 @@ class TaskRepository(private val db: AppDatabase) {
     private val milestoneDao: MonthlyMilestoneDao = db.monthlyMilestoneDao()
     private val monthlyPlanDao: MonthlyPlanDao = db.monthlyPlanDao()
     private val weeklyGoalTaskXrefDao: WeeklyGoalTaskXrefDao = db.weeklyGoalTaskXrefDao()
+    private val weeklyThemeAllocator = WeeklyThemeCompassAllocator()
     private fun activeGoalIdsFlow(): Flow<Set<Long>> = goalDao.observeAll().map { goals -> goals.map { it.id }.toSet() }
 
     // Goals
@@ -81,8 +86,12 @@ class TaskRepository(private val db: AppDatabase) {
         kotlinx.coroutines.flow.combine(taskDao.observeCompleted(), activeGoalIdsFlow()) { tasks, activeGoalIds ->
             tasks.filter { it.goalId in activeGoalIds }
         }
-    suspend fun upsertTask(task: TaskEntity): Long = taskDao.upsert(task)
+    suspend fun upsertTask(task: TaskEntity): Long {
+        validateTaskSchedule(startAt = task.start, endAt = task.end, dueDate = task.dueDate)
+        return taskDao.upsert(task)
+    }
     suspend fun upsertTaskClassified(task: TaskEntity): Long {
+        validateTaskSchedule(startAt = task.start, endAt = task.end, dueDate = task.dueDate)
         val dueAt = task.dueDate?.let { Instant.ofEpochMilli(it) }
         val res = PriorityClassifier.classify(
             urgency = task.urgency,
@@ -95,6 +104,7 @@ class TaskRepository(private val db: AppDatabase) {
         return taskDao.upsert(save)
     }
     suspend fun deleteTask(task: TaskEntity) = taskDao.delete(task)
+
 
     fun observeTotalXp(): Flow<Int> = taskDao.observeTotalXp().map { it ?: 0 }
 
@@ -391,7 +401,15 @@ class TaskRepository(private val db: AppDatabase) {
         return existing?.id ?: guidelineDao.upsertGuideline(WeeklyGuidelineEntity(weekStart = weekStart))
     }
     suspend fun upsertWeeklyTheme(guidelineId: Long, title: String, priority: Int = 1, tagsCsv: String? = null, notes: String? = null) =
-        guidelineDao.upsertTheme(WeeklyThemeEntity(guidelineId = guidelineId, title = title, priority = priority, tagsCsv = tagsCsv, notes = notes))
+        guidelineDao.upsertTheme(
+            WeeklyThemeEntity(
+                guidelineId = guidelineId,
+                title = title,
+                priority = priority.coerceAtLeast(MIN_WEEKLY_THEME_PRIORITY),
+                tagsCsv = tagsCsv,
+                notes = notes,
+            )
+        )
 
     suspend fun replaceWeeklyTheme(weekStart: Long, title: String, tagsCsv: String? = null, notes: String? = null): Long =
         db.withTransaction {
@@ -417,7 +435,10 @@ class TaskRepository(private val db: AppDatabase) {
         compassDao.deleteByWeek(weekStart)
     }
 
-    suspend fun updateWeeklyTheme(theme: WeeklyThemeEntity) = guidelineDao.upsertTheme(theme.copy(priority = 1))
+    suspend fun updateWeeklyTheme(theme: WeeklyThemeEntity) =
+        guidelineDao.upsertTheme(
+            theme.copy(priority = theme.priority.coerceAtLeast(MIN_WEEKLY_THEME_PRIORITY))
+        )
     suspend fun deleteWeeklyTheme(theme: WeeklyThemeEntity) = guidelineDao.deleteTheme(theme)
 
     // Compass
@@ -451,160 +472,18 @@ class TaskRepository(private val db: AppDatabase) {
         val guidelineId = ensureWeeklyGuideline(weekStart)
         val themes = guidelineDao.listThemes(guidelineId)
         val roles = roleDao.getActiveOnce()
-        if (themes.isEmpty() || roles.isEmpty()) {
-            return@withTransaction GuidelineAllocationResult(
-                inserted = 0,
-                updated = 0,
-                alreadyAligned = 0,
-                totalThemes = themes.size,
-                rolesConsidered = roles.size,
-            )
-        }
-
-        val rolesOrdered = roles.sortedWith(compareBy<RoleEntity> { it.order }.thenBy { it.id })
         val existing = compassDao.listByWeek(weekStart)
-        val existingLoad = existing.groupBy { it.roleId }.mapValues { it.value.size }
-        val incrementalLoad = mutableMapOf<Long, Int>()
-        val existingByRole = existing.groupBy { it.roleId }.mapValues { entry ->
-            entry.value.sortedWith(compareBy<CompassItemEntity> { it.priority }.thenBy { it.id }).toMutableList()
-        }.toMutableMap()
-
-        var inserted = 0
-        var updated = 0
-        var aligned = 0
         val now = System.currentTimeMillis()
-        val sortedThemes = themes.sortedWith(compareBy<WeeklyThemeEntity> { it.priority }.thenBy { it.id })
-
-        for (theme in sortedThemes) {
-            val role = selectRoleForTheme(theme, rolesOrdered, existingLoad, incrementalLoad)
-            val desiredGoal = buildCompassGoal(theme, role)
-            val desiredPriority = theme.priority.coerceAtLeast(1)
-            val desiredTag = chooseThemeTag(theme, role)
-
-            val reuseList = existingByRole[role.id]
-            val candidate = reuseList?.let { pickExistingCandidate(desiredGoal, desiredTag, role, it) }
-            if (candidate != null) {
-                val needsUpdate = candidate.goal != desiredGoal ||
-                    candidate.priority != desiredPriority ||
-                    candidate.themeTag != desiredTag ||
-                    candidate.sourceWeeklyGoalId != null
-                if (needsUpdate) {
-                    val updatedEntity = candidate.copy(
-                        goal = desiredGoal,
-                        priority = desiredPriority,
-                        themeTag = desiredTag,
-                        sourceWeeklyGoalId = null,
-                        updatedAt = now,
-                    )
-                    compassDao.upsert(updatedEntity)
-                    updated++
-                } else {
-                    aligned++
-                }
-            } else {
-                val entity = CompassItemEntity(
-                    weekStart = weekStart,
-                    roleId = role.id,
-                    goal = desiredGoal,
-                    themeTag = desiredTag,
-                    priority = desiredPriority,
-                    status = "open",
-                    valueId = null,
-                    sourceWeeklyGoalId = null,
-                    updatedAt = now,
-                )
-                compassDao.upsert(entity)
-                inserted++
-            }
-
-            incrementalLoad[role.id] = incrementalLoad.getOrDefault(role.id, 0) + 1
-        }
-
-        GuidelineAllocationResult(
-            inserted = inserted,
-            updated = updated,
-            alreadyAligned = aligned,
-            totalThemes = themes.size,
-            rolesConsidered = roles.size,
+        val plan = weeklyThemeAllocator.buildPlan(
+            weekStart = weekStart,
+            themes = themes,
+            roles = roles,
+            existingCompass = existing,
+            now = now,
         )
+        plan.upsertItems.forEach { compassDao.upsert(it) }
+        plan.result
     }
-
-    private fun pickExistingCandidate(
-        desiredGoal: String,
-        desiredTag: String?,
-        role: RoleEntity,
-        candidates: MutableList<CompassItemEntity>,
-    ): CompassItemEntity? {
-        if (candidates.isEmpty()) return null
-        val goalKey = normalizeGoalKey(desiredGoal)
-        val matchIndex = candidates.indexOfFirst {
-            normalizeGoalKey(it.goal) == goalKey || (!desiredTag.isNullOrBlank() && it.themeTag == desiredTag)
-        }
-        val placeholderIndex = candidates.indexOfFirst {
-            it.goal.contains("配分") || it.goal.contains(role.name, ignoreCase = true)
-        }
-        val index = when {
-            matchIndex >= 0 -> matchIndex
-            placeholderIndex >= 0 -> placeholderIndex
-            else -> 0
-        }
-        return candidates.removeAt(index)
-    }
-
-    private fun selectRoleForTheme(
-        theme: WeeklyThemeEntity,
-        roles: List<RoleEntity>,
-        existingLoad: Map<Long, Int>,
-        incrementalLoad: Map<Long, Int>,
-    ): RoleEntity {
-        val tags = (parseThemeTags(theme.tagsCsv) + parseThemeTags(theme.notes)).distinct()
-        var best = roles.first()
-        var bestScore = Int.MIN_VALUE
-        var bestLoad = existingLoad.getOrDefault(best.id, 0) + incrementalLoad.getOrDefault(best.id, 0)
-        for (role in roles) {
-            val load = existingLoad.getOrDefault(role.id, 0) + incrementalLoad.getOrDefault(role.id, 0)
-            var score = 100 - load * 15 - role.order * 2
-            if (tags.isEmpty()) score += 5
-            if (tags.any { role.name.contains(it, ignoreCase = true) }) score += 60
-            if (tags.any { role.category.contains(it, ignoreCase = true) }) score += 25
-            val icon = role.icon
-            if (!icon.isNullOrBlank() && tags.any { icon.contains(it, ignoreCase = true) }) score += 10
-            if (theme.title.contains(role.name, ignoreCase = true)) score += 35
-            if (!theme.notes.isNullOrBlank() && theme.notes.contains(role.name, ignoreCase = true)) score += 15
-            if (theme.priority <= 1) score += 3
-            if (score > bestScore ||
-                (score == bestScore && load < bestLoad) ||
-                (score == bestScore && load == bestLoad && role.order < best.order) ||
-                (score == bestScore && load == bestLoad && role.order == best.order && role.id < best.id)
-            ) {
-                best = role
-                bestScore = score
-                bestLoad = load
-            }
-        }
-        return best
-    }
-
-    private fun parseThemeTags(raw: String?): List<String> {
-        if (raw.isNullOrBlank()) return emptyList()
-        return raw.split(',', '/', '|', '・', '、', '　')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .map { it.lowercase(Locale.ROOT) }
-    }
-
-    private fun buildCompassGoal(theme: WeeklyThemeEntity, role: RoleEntity): String {
-        val base = theme.title.trim()
-        return if (base.contains(role.name, ignoreCase = true)) base else "${role.name}: $base"
-    }
-
-    private fun chooseThemeTag(theme: WeeklyThemeEntity, role: RoleEntity): String {
-        val explicit = theme.tagsCsv?.trim()
-        if (!explicit.isNullOrEmpty()) return explicit
-        return role.name
-    }
-
-    private fun normalizeGoalKey(text: String): String = text.trim().lowercase(Locale.ROOT)
     // Summarize: Compass -> Guideline (simple clustering MVP)
     suspend fun summarizeFromCompass(weekStart: Long) {
         val guidelineId = ensureWeeklyGuideline(weekStart)
@@ -637,6 +516,7 @@ class TaskRepository(private val db: AppDatabase) {
     suspend fun upsertMilestone(
         planId: Long,
         title: String,
+        startDate: Long?,
         dueDate: Long?,
         goalId: Long?,
         roleId: Long?,
@@ -661,6 +541,7 @@ class TaskRepository(private val db: AppDatabase) {
                 monthlyPlanId = planId,
                 goalId = linkedGoalId,
                 roleId = roleId,
+                startDate = startDate,
                 title = title,
                 dueDate = dueDate,
             )
@@ -694,6 +575,22 @@ class TaskRepository(private val db: AppDatabase) {
         val mission = goal?.missionId?.let { missionDao.getById(it) }
         // Best-effort: value name omitted in this sync path; UI can join via cached lists
         return Breadcrumb(goal?.title, mission?.title, null)
+    }
+}
+
+internal fun validateTaskSchedule(startAt: Long?, endAt: Long?, dueDate: Long?) {
+    val effectiveEnd = endAt ?: dueDate
+    validateDateMillisRange(startAt, "startAt")
+    validateDateMillisRange(effectiveEnd, "endAt")
+    if (startAt != null && effectiveEnd != null && startAt > effectiveEnd) {
+        throw IllegalArgumentException("startAt must be earlier than or equal to endAt")
+    }
+}
+
+private fun validateDateMillisRange(value: Long?, fieldName: String) {
+    if (value == null) return
+    require(value in MIN_SUPPORTED_DATE_MILLIS..MAX_SUPPORTED_DATE_MILLIS) {
+        "$fieldName must be between $MIN_SUPPORTED_DATE_MILLIS and $MAX_SUPPORTED_DATE_MILLIS"
     }
 }
 

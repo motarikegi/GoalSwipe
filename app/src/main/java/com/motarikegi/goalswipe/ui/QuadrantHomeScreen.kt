@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.TaskRepository
 import com.motarikegi.goalswipe.data.pref.UserPrefs
+import com.motarikegi.goalswipe.ui.gantt.GanttChartCard
+import com.motarikegi.goalswipe.ui.gantt.GanttTaskInput
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
 
@@ -79,9 +81,21 @@ fun QuadrantHomeScreen(
         }
     val milestoneById = remember(milestones.value) { milestones.value.associateBy { it.id } }
     val weeklyGoals by viewModel.weeklyGoals(weekStart).collectAsState(initial = emptyList())
+    val allTasks by viewModel.pendingTasks.collectAsState(initial = emptyList())
     val compass by viewModel.compass(weekStart).collectAsState(initial = emptyList())
     val roleNameById = remember(roles) { roles.associate { it.id to it.name } }
     val weeklyGoalById = remember(weeklyGoals) { weeklyGoals.associateBy { it.id } }
+    val weekEndExclusive = remember(weekStart) { weekStart + 7L * 24L * 60L * 60L * 1000L }
+    val weeklyGanttTasks = remember(allTasks) {
+        allTasks.map { task ->
+            GanttTaskInput(
+                id = task.id,
+                title = task.title,
+                startAt = task.start ?: task.createdAt,
+                endAt = task.dueDate ?: task.end ?: task.start ?: task.createdAt,
+            )
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -127,6 +141,16 @@ fun QuadrantHomeScreen(
                     }
                 }
             }
+        }
+
+        item {
+            GanttChartCard(
+                heading = "今週タスク（ガント表示）",
+                tasks = weeklyGanttTasks,
+                windowStart = weekStart,
+                windowEndExclusive = weekEndExclusive,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         item {

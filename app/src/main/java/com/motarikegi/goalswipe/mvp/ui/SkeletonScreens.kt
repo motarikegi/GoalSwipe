@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {
-    CenterColumn(title = "オンボーディング", subtitle = "価値観→ミッション→役割の初期設定") {
+    CenterColumn(title = "オンボーディング", subtitle = "大事にしたいこと→生活領域→今週のフォーカスを設定") {
         Button(onClick = onDone) { Text("開始") }
     }
 }
@@ -26,7 +26,7 @@ fun DailySkeletonScreen(onGoWeekly: () -> Unit) {
 
 @Composable
 fun WeeklySkeletonScreen(onGoMonthly: () -> Unit) {
-    CenterColumn(title = "週次", subtitle = "今週の指針・ロール最優先") {
+    CenterColumn(title = "週次", subtitle = "今週のフォーカス・生活領域フォーカス") {
         Button(onClick = onGoMonthly) { Text("月画面へ") }
     }
 }
@@ -40,7 +40,7 @@ fun MonthlySkeletonScreen(onGoDaily: () -> Unit) {
 
 @Composable
 fun ValuesSkeletonScreen() {
-    CenterColumn(title = "価値観", subtitle = "Value/Mission/Role 編集") {}
+    CenterColumn(title = "大事にしたいこと", subtitle = "価値観・生活領域の編集") {}
 }
 
 @Composable
