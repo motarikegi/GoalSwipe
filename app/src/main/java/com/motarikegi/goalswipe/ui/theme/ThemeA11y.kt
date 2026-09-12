@@ -11,7 +11,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.LocalMinimumInteractiveComponentEnforcement
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.ui.unit.dp
 
 enum class ThemeMode { System, Light, Dark }
 
@@ -78,7 +79,7 @@ fun AppTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable () 
     if (settings.highContrast) scheme = highContrast(scheme, dark)
 
     // 最小タッチターゲット48dpを強制
-    CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides true) {
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 48.dp) {
         MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes, content = content)
     }
 }

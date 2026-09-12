@@ -1026,7 +1026,8 @@
             "columnNames": [
               "start_date"
             ],
-            "orders": []
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_monthly_milestones_start_date` ON `${TABLE_NAME}` (`start_date`)"
           }
         ],
         "foreignKeys": [

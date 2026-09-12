@@ -400,20 +400,23 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
                     .toInstant()
                     .toEpochMilli()
 
-                combine(
+                val monthlySources = combine(
                     repository.observeMilestones(planId),
                     repository.observeGoals(),
                     repository.observePendingTasks(),
-                    repository.observeCompletedTasks(),
+                    repository.observeCompletedTasks()
+                ) { milestones, goals, pending, completed ->
+                    MonthlySources(milestones, goals, pending, completed)
+                }
+                combine(
+                    monthlySources,
                     monthlyOpenOnly,
                     monthlyDueThisMonthOnly
-                ) { array ->
-                    val milestones = array[0] as List<MonthlyMilestoneEntity>
-                    val goals = array[1] as List<GoalEntity>
-                    val pending = array[2] as List<TaskEntity>
-                    val completed = array[3] as List<TaskEntity>
-                    val openOnly = array[4] as Boolean
-                    val dueThisMonthOnly = array[5] as Boolean
+                ) { sources, openOnly, dueThisMonthOnly ->
+                    val milestones = sources.milestones
+                    val goals = sources.goals
+                    val pending = sources.pending
+                    val completed = sources.completed
 
                     val activeGoalIds = goals.map { it.id }.toSet()
                     val visibleMilestones = milestones.filter { it.goalId == null || it.goalId in activeGoalIds }
@@ -475,6 +478,13 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
 data class MilestoneWithTasks(
     val milestone: MonthlyMilestoneEntity,
     val tasks: List<TaskEntity>
+)
+
+private data class MonthlySources(
+    val milestones: List<MonthlyMilestoneEntity>,
+    val goals: List<GoalEntity>,
+    val pending: List<TaskEntity>,
+    val completed: List<TaskEntity>,
 )
 
 data class MonthlyUiState(
