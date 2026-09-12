@@ -124,7 +124,7 @@ class GanttChartModelsTest {
         assertEquals("0日以下は最低1ユニットを返すべき", 1, calculateScaleUnitCount(0, GanttScale.Day, monthStart))
         assertEquals("7日を週表示したときは1ユニット", 1, calculateScaleUnitCount(7, GanttScale.Week, monthStart))
         assertEquals("8日を週表示したときは2ユニット", 2, calculateScaleUnitCount(8, GanttScale.Week, monthStart))
-        assertEquals("30日を月表示したときは1ユニット", 1, calculateScaleUnitCount(30, GanttScale.Month, monthStart))
+        assertEquals("月途中から30日間は2か月にまたがる", 2, calculateScaleUnitCount(30, GanttScale.Month, monthStart))
         assertEquals("31日を月表示したときは2ユニット", 2, calculateScaleUnitCount(31, GanttScale.Month, monthStart))
     }
 

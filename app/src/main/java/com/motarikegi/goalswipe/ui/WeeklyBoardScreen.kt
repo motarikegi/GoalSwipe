@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,10 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.entity.TaskEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGoalEntity
 import com.motarikegi.goalswipe.data.pref.UserPrefs
+import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
 
@@ -56,20 +59,12 @@ fun WeeklyBoardScreen(
     viewModel: TaskViewModel,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
     val roles by viewModel.roles.collectAsState(initial = emptyList())
     val context = LocalContext.current
-    val weekStart = remember { weekStartMillis(context) }
-    val monthStart = remember(weekStart) {
-        Calendar.getInstance().apply {
-            timeInMillis = weekStart
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-    }
+    val weekStart = remember(context) { weekStartMillis(context) }
+    val monthStart = remember { currentMonthStartMillis() }
     var planId by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(monthStart) { planId = viewModel.ensureMonthlyPlan(monthStart) }
 
@@ -105,12 +100,9 @@ fun WeeklyBoardScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("今週の目標") },
-                navigationIcon = {
-                    if (onBack != null) {
-                        TextButton(onClick = onBack) { Text("戻る") }
-                    }
-                }
+                title = { Text("今週の目標", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
+                actions = topBarActions
             )
         }
     ) { padding ->
@@ -170,7 +162,7 @@ fun WeeklyBoardScreen(
                             } else {
                                 roleGoals.forEach { g ->
                                     val linkedMilestone = g.goalId?.let { id ->
-                                        milestoneById[id] ?: milestones.value.firstOrNull { it.goalId == id }
+                                        milestones.value.firstOrNull { it.goalId == id } ?: milestoneById[id]
                                     }
                                     val linkedTaskIds = linkedTaskIdsByWeeklyGoal[g.id].orEmpty()
                                     val linkedTasks = linkedTaskIds.mapNotNull { taskById[it] }
@@ -263,7 +255,10 @@ fun WeeklyBoardScreen(
     if (showEditor && editingRoleId != null) {
         val roleScopedMilestones = milestones.value
             .filter { it.roleId == null || it.roleId == editingRoleId }
-            .map { it.id to it.title }
+            .mapNotNull { milestone ->
+                milestone.goalId?.let { goalId -> goalId to milestone.title }
+            }
+            .distinctBy { it.first }
         WeeklyGoalEditorDialog(
             goals = roleScopedMilestones,
             initialGoal = editingGoal,
@@ -294,7 +289,9 @@ fun WeeklyBoardScreen(
     val targetGoal = linkingWeeklyGoalId?.let { weeklyGoalById[it] }
     if (targetGoal != null) {
         val selectedIds = linkedTaskIdsByWeeklyGoal[targetGoal.id].orEmpty()
-        val linkedMilestoneGoalId = targetGoal.goalId?.let { milestoneById[it]?.goalId }
+        val linkedMilestoneGoalId = targetGoal.goalId?.let { goalId ->
+            milestones.value.firstOrNull { it.goalId == goalId }?.goalId ?: milestoneById[goalId]?.goalId ?: goalId
+        }
         val candidates = remember(pendingTasks, linkedMilestoneGoalId) {
             pendingTasks.sortedWith(
                 compareBy<TaskEntity> { if (linkedMilestoneGoalId != null && it.goalId == linkedMilestoneGoalId) 0 else 1 }
@@ -485,3 +482,14 @@ private fun weekStartMillis(context: Context): Long {
     cal.add(Calendar.DAY_OF_MONTH, -offset)
     return cal.timeInMillis
 }
+
+private fun currentMonthStartMillis(): Long {
+    val cal = Calendar.getInstance()
+    cal.set(Calendar.DAY_OF_MONTH, 1)
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    return cal.timeInMillis
+}
+

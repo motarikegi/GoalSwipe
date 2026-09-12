@@ -14,7 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import com.motarikegi.goalswipe.data.entity.RoleEntity
+import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 
 @Composable
@@ -22,6 +24,7 @@ fun RolesScreen(
     viewModel: TaskViewModel,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
     val roles by viewModel.roles.collectAsState(initial = emptyList())
     var showEditor by remember { mutableStateOf(false) }
@@ -30,10 +33,9 @@ fun RolesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("役割マスター") },
-                navigationIcon = {
-                    if (onBack != null) { TextButton(onClick = onBack) { Text("戻る") } }
-                }
+                title = { Text("役割マスター", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
+                actions = topBarActions
             )
         },
         floatingActionButton = {

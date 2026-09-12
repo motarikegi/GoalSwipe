@@ -9,8 +9,16 @@ interface ValueDao {
     @Query("SELECT * FROM core_values ORDER BY order_index ASC, id ASC")
     fun observeAll(): Flow<List<ValueEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(value: ValueEntity): Long
+    @Upsert
+    suspend fun upsertRow(value: ValueEntity): Long
+
+    @Transaction
+    suspend fun upsert(value: ValueEntity): Long {
+        val existingId = if (value.id == 0L) findByName(value.name)?.id else null
+        val resolved = existingId?.let { value.copy(id = it) } ?: value
+        val insertedId = upsertRow(resolved)
+        return if (insertedId == -1L) resolved.id else insertedId
+    }
 
     @Delete
     suspend fun delete(value: ValueEntity)

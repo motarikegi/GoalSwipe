@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.entity.ValueEntity
+import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 
 @Composable
@@ -52,11 +53,7 @@ fun ValuesAndPrinciplesScreen(
         topBar = {
             TopAppBar(
                 title = { Text("原理原則・価値観") },
-                navigationIcon = {
-                    if (onBack != null) {
-                        TextButton(onClick = onBack) { Text("戻る") }
-                    }
-                }
+                navigationIcon = { TopBarNavigationIcon(onBack = onBack) }
             )
         },
         floatingActionButton = {
@@ -223,3 +220,4 @@ private fun ValueEditorDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } }
     )
 }
+

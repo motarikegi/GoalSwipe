@@ -35,16 +35,16 @@ class WeeklyThemeCompassAllocatorTest {
             now = now,
         )
 
-        assertEquals("更新対象は1件", 1, plan.upsertItems.size)
-        val updated = plan.upsertItems.single()
-        assertEquals("既存IDを再利用", existing.id, updated.id)
-        assertEquals("仕事の優先順位整理", updated.goal)
-        assertEquals("仕事", updated.themeTag)
-        assertEquals(2, updated.priority)
-        assertEquals(null, updated.sourceWeeklyGoalId)
-        assertEquals(now, updated.updatedAt)
-        assertEquals(0, plan.result.inserted)
-        assertEquals(1, plan.result.updated)
+        assertEquals("手入力候補は上書きせず新規追加する", 1, plan.upsertItems.size)
+        val inserted = plan.upsertItems.single()
+        assertEquals("新規IDで追加", 0L, inserted.id)
+        assertEquals("仕事の優先順位整理", inserted.goal)
+        assertEquals("仕事", inserted.themeTag)
+        assertEquals(2, inserted.priority)
+        assertEquals(null, inserted.sourceWeeklyGoalId)
+        assertEquals(now, inserted.updatedAt)
+        assertEquals(1, plan.result.inserted)
+        assertEquals(0, plan.result.updated)
         assertEquals(0, plan.result.alreadyAligned)
     }
 
@@ -127,11 +127,10 @@ class WeeklyThemeCompassAllocatorTest {
             now = now,
         )
 
-        assertEquals("1件は既存更新、もう1件は新規追加", 2, plan.upsertItems.size)
+        assertEquals("一致済みは更新せず、新テーマだけ追加", 1, plan.upsertItems.size)
         assertEquals(1, plan.result.inserted)
-        assertEquals(1, plan.result.updated)
-        val updatedIds = plan.upsertItems.map { it.id }
-        assertTrue("手入力ゴールのidを再利用する更新が1件だけある", updatedIds.contains(manualCompass.id))
+        assertEquals(0, plan.result.updated)
+        assertEquals(1, plan.result.alreadyAligned)
         val overwrittenExisting = plan.upsertItems.any { it.id == manualCompass.id && it.goal == "仕事: 新テーマ" }
         assertFalse("別テーマで既存テーマ一致レコードを上書きしない", overwrittenExisting)
 

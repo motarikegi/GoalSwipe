@@ -13,13 +13,21 @@ interface WeeklyGuidelineDao {
     @Query("SELECT * FROM weekly_guidelines WHERE week_start = :weekStart LIMIT 1")
     suspend fun getGuideline(weekStart: Long): WeeklyGuidelineEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertGuideline(entity: WeeklyGuidelineEntity): Long
+    @Upsert
+    suspend fun upsertGuidelineRow(entity: WeeklyGuidelineEntity): Long
 
-    @Query("SELECT * FROM weekly_themes WHERE guideline_id = :guidelineId ORDER BY updated_at DESC, id DESC LIMIT 1")
+    @Transaction
+    suspend fun upsertGuideline(entity: WeeklyGuidelineEntity): Long {
+        val existingId = if (entity.id == 0L) getGuideline(entity.weekStart)?.id else null
+        val resolved = existingId?.let { entity.copy(id = it) } ?: entity
+        val insertedId = upsertGuidelineRow(resolved)
+        return if (insertedId == -1L) resolved.id else insertedId
+    }
+
+    @Query("SELECT * FROM weekly_themes WHERE guideline_id = :guidelineId ORDER BY priority ASC, updated_at DESC, id DESC")
     fun observeThemes(guidelineId: Long): Flow<List<WeeklyThemeEntity>>
 
-    @Query("SELECT * FROM weekly_themes WHERE guideline_id = :guidelineId ORDER BY updated_at DESC, id DESC LIMIT 1")
+    @Query("SELECT * FROM weekly_themes WHERE guideline_id = :guidelineId ORDER BY priority ASC, updated_at DESC, id DESC")
     suspend fun listThemes(guidelineId: Long): List<WeeklyThemeEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

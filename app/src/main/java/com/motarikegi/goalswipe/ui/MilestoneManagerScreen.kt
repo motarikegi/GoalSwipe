@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,8 +37,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
+import com.motarikegi.goalswipe.ui.navigation.TopBarNavigationIcon
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import java.util.Calendar
 
@@ -46,6 +49,7 @@ fun MilestoneManagerScreen(
     viewModel: TaskViewModel,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
     val monthStart = remember { managerMonthStartMillis() }
     var planId by remember { mutableStateOf<Long?>(null) }
@@ -98,10 +102,9 @@ fun MilestoneManagerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("マイルストーン管理") },
-                navigationIcon = {
-                    if (onBack != null) TextButton(onClick = onBack) { Text("戻る") }
-                }
+                title = { Text("マイルストーン管理", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { TopBarNavigationIcon(onBack = onBack) },
+                actions = topBarActions
             )
         },
         floatingActionButton = {
@@ -392,3 +395,4 @@ private fun managerFormatDate(millis: Long): String {
     val d = cal.get(Calendar.DAY_OF_MONTH)
     return "%04d-%02d-%02d".format(y, m, d)
 }
+

@@ -38,14 +38,20 @@ class TaskRepositoryTest {
     fun tearDown() { db.close() }
 
     @Test
-    fun forwardTask_moves_due_date() = runBlocking {
-        val base = System.currentTimeMillis()
+    fun forwardTask_sets_due_date_to_start_of_day_two_days_from_today() = runBlocking {
+        val base = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_MONTH, -7)
+            set(Calendar.HOUR_OF_DAY, 15)
+        }.timeInMillis
         val id = db.taskDao().upsert(
             TaskEntity(goalId = goalId, title = "Fwd", dueDate = base)
         )
         repo.forwardTask(id, days = 2)
         val after = db.taskDao().getById(id)!!
-        val cal = Calendar.getInstance().apply { timeInMillis = base; add(Calendar.DAY_OF_MONTH, 2) }
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = todayStartMillis()
+            add(Calendar.DAY_OF_MONTH, 2)
+        }
         assertEquals(cal.timeInMillis, after.dueDate)
     }
 

@@ -1,22 +1,32 @@
 package com.motarikegi.goalswipe
 
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.viewModelScope
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.motarikegi.goalswipe.data.AppDatabase
 import com.motarikegi.goalswipe.data.TaskRepository
-import com.motarikegi.goalswipe.data.dao.MonthlyPlanDao
-import com.motarikegi.goalswipe.data.entity.GoalEntity
+import com.motarikegi.goalswipe.data.entity.RoleEntity
+import com.motarikegi.goalswipe.data.entity.TaskEntity
+import com.motarikegi.goalswipe.ui.MilestoneManagerScreen
 import com.motarikegi.goalswipe.ui.MonthlyScreen
 import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import org.junit.After
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -31,6 +41,7 @@ class MonthlyScreenUiTest {
     private lateinit var db: AppDatabase
     private lateinit var repo: TaskRepository
     private lateinit var vm: TaskViewModel
+    private var roleId: Long = 0
 
     private fun monthStart(): Long {
         val cal = Calendar.getInstance()
@@ -51,49 +62,60 @@ class MonthlyScreenUiTest {
         repo = TaskRepository(db)
         vm = TaskViewModel(repo)
 
-        // Seed a goal with targetDate in current month to trigger unallocated alert
-        val ms = monthStart()
-        val target = Calendar.getInstance().apply { timeInMillis = ms; add(Calendar.DAY_OF_MONTH, 3) }.timeInMillis
-        db.goalDao().upsert(GoalEntity(title = "Goal in month", targetDate = target))
-
-        composeRule.setContent { MonthlyScreen(viewModel = vm) }
+        roleId = db.roleDao().upsert(RoleEntity(name = "Engineering"))
     }
 
     @After
-    fun tearDown() { db.close() }
+    fun tearDown() {
+        composeRule.activityRule.scenario.close()
+        runBlocking { vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        db.close()
+    }
 
     @Test
-    fun add_milestone_via_fab() = runBlocking {
-        // Wait for screen
-        composeRule.waitUntil(3_000) {
-            try { composeRule.onNodeWithText("Master Task List", useUnmergedTree = true).assertExists(); true } catch (_: AssertionError) { false }
-        }
-        // Open dialog via FAB (text "+")
-        composeRule.onNodeWithText("+", useUnmergedTree = true).performClick()
+    fun add_milestone_via_manager_fab(): Unit = runBlocking {
+        composeRule.setContent { MilestoneManagerScreen(viewModel = vm) }
+        composeRule.onNodeWithText("＋マイルストーン").performClick()
         composeRule.waitUntil(2_000) {
             try { composeRule.onNodeWithText("マイルストーン追加", useUnmergedTree = true).assertExists(); true } catch (_: AssertionError) { false }
         }
-        composeRule.onNodeWithText("タイトル", useUnmergedTree = true).performTextInput("M1")
+        composeRule.onNodeWithText("タイトル").performTextInput("M1")
+        composeRule.waitUntil(5_000) {
+            try { composeRule.onNodeWithText("Engineering").assertExists(); true } catch (_: AssertionError) { false }
+        }
         composeRule.onNodeWithText("追加", useUnmergedTree = true).performClick()
 
         // Verify in DB
         val planId = db.monthlyPlanDao().getByMonth(monthStart())!!.id
-        val list = kotlinx.coroutines.runBlocking { db.monthlyMilestoneDao().observeForPlan(planId).first() }
-        assertTrue(list.any { it.title == "M1" })
+        val list = withTimeout(5_000) {
+            db.monthlyMilestoneDao().observeForPlan(planId).first { rows -> rows.any { it.title == "M1" } }
+        }
+        val milestone = list.single { it.title == "M1" }
+        assertEquals(roleId, milestone.roleId)
+        val goal = db.goalDao().getById(requireNotNull(milestone.goalId))!!
+        assertEquals("M1", goal.title)
+        composeRule.onNodeWithText("M1").assertExists()
     }
 
     @Test
-    fun alert_allocates_unallocated_goals() = runBlocking {
-        // Wait for alert banner
+    fun monthly_plan_displays_task_linked_to_milestone(): Unit = runBlocking {
+        val planId = repo.ensureMonthlyPlan(monthStart())
+        val milestoneId = repo.upsertMilestone(planId, "M1", null, null, null, roleId)
+        val milestone = db.monthlyMilestoneDao().observeForPlan(planId).first().single { it.id == milestoneId }
+        db.taskDao().upsert(TaskEntity(goalId = requireNotNull(milestone.goalId), title = "Linked task"))
+        composeRule.setContent { MonthlyScreen(viewModel = vm) }
+        var lastFailure: AssertionError? = null
+        try {
         composeRule.waitUntil(5_000) {
-            try { composeRule.onNodeWithText("未配分の目標が", useUnmergedTree = true).assertExists(); true } catch (_: AssertionError) { false }
+            try {
+                composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Linked task"))
+                composeRule.onNodeWithText("Linked task").assertExists()
+                true
+            } catch (error: AssertionError) { lastFailure = error; false }
         }
-        // Click 配分
-        composeRule.onNodeWithText("配分", useUnmergedTree = true).performClick()
-
-        // Verify milestones created for the goal(s)
-        val planId = db.monthlyPlanDao().getByMonth(monthStart())!!.id
-        val list = kotlinx.coroutines.runBlocking { db.monthlyMilestoneDao().observeForPlan(planId).first() }
-        assertTrue(list.any { it.title.startsWith("配分: ") })
+        } catch (error: androidx.compose.ui.test.ComposeTimeoutException) {
+            throw AssertionError(composeRule.onRoot().printToString(), lastFailure ?: error)
+        }
+        composeRule.onNodeWithText("M1 (1件)", substring = true).assertExists()
     }
 }

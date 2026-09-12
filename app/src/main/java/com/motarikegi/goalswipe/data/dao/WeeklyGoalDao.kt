@@ -15,8 +15,14 @@ interface WeeklyGoalDao {
     @Query("DELETE FROM weekly_goals WHERE goal_id = :goalId")
     suspend fun deleteByGoalId(goalId: Long): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(entity: WeeklyGoalEntity): Long
+    // Preserve foreign-key children when editing an existing row.
+    @Upsert
+    suspend fun upsertRow(entity: WeeklyGoalEntity): Long
+
+    suspend fun upsert(entity: WeeklyGoalEntity): Long {
+        val insertedId = upsertRow(entity)
+        return if (insertedId == -1L) entity.id else insertedId
+    }
 
     @Delete
     suspend fun delete(entity: WeeklyGoalEntity)

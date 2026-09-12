@@ -18,8 +18,14 @@ interface GoalDao {
     @Query("UPDATE goals SET archived = :archived WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(goal: GoalEntity): Long
+    // Preserve foreign-key children when editing an existing row.
+    @Upsert
+    suspend fun upsertRow(goal: GoalEntity): Long
+
+    suspend fun upsert(goal: GoalEntity): Long {
+        val insertedId = upsertRow(goal)
+        return if (insertedId == -1L) goal.id else insertedId
+    }
 
     @Update
     suspend fun update(goal: GoalEntity)
