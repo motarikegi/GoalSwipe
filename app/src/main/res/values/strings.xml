@@ -39,4 +39,12 @@
     <string name="weekly_board_allocate_help_title">About allocate from guideline</string>
     <string name="weekly_board_allocate_help_body">Based on weekly themes, the app suggests compass items per role. When themes and roles exist, this registers proposed actions for unassigned roles.</string>
     <string name="common_ok">OK</string>
+    <string name="common_not_set">Not Set</string>
+    <string name="monthly_title">Monthly Plan</string>
+    <string name="monthly_milestone_tasks">Tasks by Milestone</string>
+    <string name="monthly_filter_open">Open Only</string>
+    <string name="monthly_filter_due_month">Due This Month Only</string>
+    <string name="monthly_no_milestones">No milestones available. Please add them from Management.</string>
+    <string name="monthly_no_tasks">No corresponding tasks</string>
+    <string name="monthly_gantt_heading">Monthly Gantt Chart</string>
 </resources>
