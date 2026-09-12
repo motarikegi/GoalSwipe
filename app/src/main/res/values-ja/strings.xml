@@ -3,9 +3,9 @@
 
     <!-- オンボーディング -->
     <string name="onb_title">オンボーディング</string>
-    <string name="onb_step_values">価値観</string>
-    <string name="onb_step_roles">役割</string>
-    <string name="onb_step_weekly">今週の指針</string>
+    <string name="onb_step_values">大事にしたいこと</string>
+    <string name="onb_step_roles">生活領域</string>
+    <string name="onb_step_weekly">今週のフォーカス</string>
     <string name="onb_step_daily">日次タスク</string>
     <string name="onb_next">次へ</string>
     <string name="onb_prev">戻る</string>
@@ -33,29 +33,18 @@
     <string name="task_dialog_edit_confirm">更新</string>
     <string name="compass_delete_confirm_title">コンパス項目を削除</string>
     <string name="compass_delete_confirm_message">%1$s を削除しますか？この操作は取り消せません。</string>
-    <string name="weekly_board_allocate_button">指針から配分</string>
+    <string name="weekly_board_allocate_button">フォーカスから配分</string>
     <string name="weekly_board_diff_button">差分調整</string>
-    <string name="weekly_board_allocate_help_action">指針から配分の説明</string>
-    <string name="weekly_board_allocate_help_title">指針から配分とは？</string>
-    <string name="weekly_board_allocate_help_body">週テーマを基に、各ロールのコンパス項目を自動で提案します。週テーマとロールが揃っているときに押すと、未設定のロールに今週やるべきことをまとめて登録できます。</string>
+    <string name="weekly_board_allocate_help_action">フォーカスから配分の説明</string>
+    <string name="weekly_board_allocate_help_title">フォーカスから配分とは？</string>
+    <string name="weekly_board_allocate_help_body">今週のフォーカスを基に、各生活領域の項目を自動で提案します。フォーカスと生活領域が揃っているときに押すと、未設定の領域に今週やるべきことをまとめて登録できます。</string>
     <string name="common_ok">OK</string>
-
-    <!-- 月間プラン -->
-    <string name="monthly_screen_title">月間プラン</string>
-    <string name="monthly_gantt_chart_header">ガントチャート</string>
-    <string name="monthly_milestone_tasks_header">マイルストーン別タスク</string>
-    <string name="monthly_filter_open_only">未完了のみ</string>
-    <string name="monthly_filter_due_this_month">今月期限のみ</string>
-    <string name="monthly_manage_button">管理</string>
-    <string name="monthly_error_load">月間データの読み込みでエラーが発生しました。</string>
-    <string name="monthly_empty_milestones">マイルストーンがありません。「管理」から追加してください。</string>
-    <string name="monthly_empty_gantt">表示できる期間データがありません。開始日/期限を設定してください。</string>
-    <string name="monthly_empty_tasks">該当タスクなし</string>
-    <string name="monthly_task_status_completed">完了</string>
-    <string name="monthly_task_status_inprogress">進行中</string>
-    <string name="monthly_task_status_forwarded">繰越</string>
-    <string name="monthly_task_status_todo">未完了</string>
-    <string name="monthly_task_info_format">期限: %1$s / 状態: %2$s</string>
-    <string name="monthly_gantt_label_column">件名</string>
     <string name="common_not_set">未設定</string>
+    <string name="monthly_title">月間プラン</string>
+    <string name="monthly_milestone_tasks">マイルストーン別タスク</string>
+    <string name="monthly_filter_open">未完了のみ</string>
+    <string name="monthly_filter_due_month">今月期限のみ</string>
+    <string name="monthly_no_milestones">マイルストーンがありません。「管理」から追加してください。</string>
+    <string name="monthly_no_tasks">該当タスクなし</string>
+    <string name="monthly_gantt_heading">月間ガントチャート</string>
 </resources>

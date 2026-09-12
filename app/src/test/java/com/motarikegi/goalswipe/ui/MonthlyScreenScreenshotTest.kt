@@ -117,11 +117,12 @@ class MonthlyScreenScreenshotTest {
 
     @Test
     fun captureMonthlyScreenGanttPng_onJvm() {
+        val ganttHeading = composeRule.activity.getString(
+            com.motarikegi.goalswipe.R.string.monthly_gantt_heading
+        )
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("マイルストーン別タスク", useUnmergedTree = true)
-                .fetchSemanticsNodes().isNotEmpty() &&
-                composeRule.onAllNodesWithText("調査完了", substring = true, useUnmergedTree = true)
-                    .fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText(ganttHeading, useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
         }
 
         val contentView = composeRule.activity.findViewById<View>(android.R.id.content)

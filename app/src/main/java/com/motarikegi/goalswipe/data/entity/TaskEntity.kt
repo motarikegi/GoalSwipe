@@ -46,7 +46,7 @@ data class TaskEntity(
     val estimateMin: Int? = null,
     @ColumnInfo(name = "xp")
     val xp: Int = 10,
-    // Franklin-style extensions
+    // 週間運用向けの拡張フィールド
     @ColumnInfo(name = "abc")
     val abc: String = "B", // A/B/C
     @ColumnInfo(name = "order_index")
