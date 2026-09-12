@@ -172,7 +172,15 @@ private fun Content(
             modifier = modifier.fillMaxSize().padding(padding),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = "まだタスクがありません")
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = "まだタスクがありません")
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "右下の追加ボタンからタスクを作成できます",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     } else if (state.goals.isEmpty()) {
         LazyColumn(modifier = modifier.fillMaxSize().padding(padding)) {
@@ -181,15 +189,10 @@ private fun Content(
                 val due = formatDate(task.dueDate ?: task.end)
                 var menuExpanded by remember { mutableStateOf(false) }
                 ListItem(
+                    modifier = Modifier.clickable { onEditClick(task) },
                     headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = {
-                        val secondary = buildString {
-                            if (!task.note.isNullOrBlank()) append(task.note)
-                            if (due != null) {
-                                if (isNotEmpty()) append("  ・  ")
-                                append("期限: ")
-                            }
-                        }
+                        val secondary = buildTaskSecondaryText(task.note, start, due)
                         if (secondary.isNotBlank()) {
                             Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -247,15 +250,10 @@ private fun Content(
                         val due = formatDate(task.dueDate ?: task.end)
                         var menuExpanded by remember { mutableStateOf(false) }
                         ListItem(
+                            modifier = Modifier.clickable { onEditClick(task) },
                             headlineContent = { Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
-                                val secondary = buildString {
-                                    if (!task.note.isNullOrBlank()) append(task.note)
-                                    if (due != null) {
-                                        if (isNotEmpty()) append("  ・  ")
-                                        append("期限: ")
-                                    }
-                                }
+                                val secondary = buildTaskSecondaryText(task.note, start, due)
                                 if (secondary.isNotBlank()) {
                                     Text(secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -293,6 +291,24 @@ private fun Content(
                     }
                 }
             }
+        }
+    }
+}
+
+internal fun buildTaskSecondaryText(note: String?, startDate: String?, dueDate: String?): String {
+    return buildString {
+        if (!note.isNullOrBlank()) {
+            append(note)
+        }
+        if (!startDate.isNullOrBlank()) {
+            if (isNotEmpty()) append("  ・  ")
+            append("開始: ")
+            append(startDate)
+        }
+        if (!dueDate.isNullOrBlank()) {
+            if (isNotEmpty()) append("  ・  ")
+            append("期限: ")
+            append(dueDate)
         }
     }
 }
@@ -428,6 +444,10 @@ private fun TaskEditorDialog(
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showDueDatePicker by remember { mutableStateOf(false) }
 
+    val dateValidationError = remember(startDateText, dueDateText) {
+        validateTaskDateInput(startDateText = startDateText, dueDateText = dueDateText)
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(dialogTitle) },
@@ -476,11 +496,20 @@ private fun TaskEditorDialog(
                     TextButton(onClick = { showDueDatePicker = true }, modifier = Modifier.padding(top = 4.dp)) {
                         Text("終了日をカレンダーから選択")
                     }
+
+                    if (dateValidationError != null) {
+                        Text(
+                            text = dateValidationError,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
-            val enabled = goals.isNotEmpty() && title.isNotBlank()
+            val enabled = goals.isNotEmpty() && title.isNotBlank() && dateValidationError == null
             TextButton(
                 onClick = {
                     val goalId = goals.getOrNull(selectedGoalIndex)?.first
@@ -536,6 +565,33 @@ private fun TaskEditorDialog(
     }
 }
 // Date utilities: parse and format YYYY-MM-DD in local time
+internal const val MIN_SUPPORTED_DATE_MILLIS_UI = 0L
+internal const val MAX_SUPPORTED_DATE_MILLIS_UI = 4102444800000L
+
+internal fun validateTaskDateInput(startDateText: String, dueDateText: String): String? {
+    val trimmedStart = startDateText.trim()
+    val trimmedDue = dueDateText.trim()
+    val startAt = parseDateToMillis(trimmedStart)
+    val dueAt = parseDateToMillis(trimmedDue)
+
+    if (trimmedStart.isNotEmpty() && startAt == null) {
+        return "開始日は YYYY-MM-DD 形式で入力してください"
+    }
+    if (trimmedDue.isNotEmpty() && dueAt == null) {
+        return "終了日は YYYY-MM-DD 形式で入力してください"
+    }
+    if (startAt != null && startAt !in MIN_SUPPORTED_DATE_MILLIS_UI..MAX_SUPPORTED_DATE_MILLIS_UI) {
+        return "開始日は 1970-01-01 から 2100-01-01 の範囲で入力してください"
+    }
+    if (dueAt != null && dueAt !in MIN_SUPPORTED_DATE_MILLIS_UI..MAX_SUPPORTED_DATE_MILLIS_UI) {
+        return "終了日は 1970-01-01 から 2100-01-01 の範囲で入力してください"
+    }
+    if (startAt != null && dueAt != null && startAt > dueAt) {
+        return "開始日は終了日以前にしてください"
+    }
+    return null
+}
+
 private fun parseDateToMillis(text: String?): Long? {
     val t = text?.trim().orEmpty()
     if (t.isBlank()) return null
@@ -558,7 +614,6 @@ private fun formatDate(millis: Long?): String? {
         null
     }
 }
-
 
 
 

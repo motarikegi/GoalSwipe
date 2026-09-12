@@ -96,7 +96,7 @@ fun QuadrantDashboardGrid(q1: QuadrantCardDataUi, q2: QuadrantCardDataUi, q3: Qu
 fun WeeklyPinnedGuidelineCard(themes: List<String>, onAllocate: () -> Unit, onSummarize: () -> Unit) {
     Card(Modifier.fillMaxWidth().padding(8.dp)) {
         Column(Modifier.padding(12.dp)) {
-            Text("今週の指針", style = MaterialTheme.typography.titleMedium)
+            Text("今週のフォーカス", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             if (themes.isEmpty()) {
                 Text("未設定", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -105,8 +105,8 @@ fun WeeklyPinnedGuidelineCard(themes: List<String>, onAllocate: () -> Unit, onSu
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onAllocate) { Text("指針から配分") }
-                OutlinedButton(onClick = onSummarize) { Text("ロールから要約") }
+                Button(onClick = onAllocate) { Text("フォーカスから配分") }
+                OutlinedButton(onClick = onSummarize) { Text("生活領域から要約") }
             }
         }
     }

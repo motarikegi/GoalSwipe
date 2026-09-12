@@ -21,28 +21,17 @@ import com.motarikegi.goalswipe.data.entity.MissionEntity
 import com.motarikegi.goalswipe.data.entity.MonthlyMilestoneEntity
 import com.motarikegi.goalswipe.data.entity.RoleValueXrefEntity
 import com.motarikegi.goalswipe.data.entity.WeeklyGoalTaskXrefEntity
-import com.motarikegi.goalswipe.ui.gantt.GanttRow
-import com.motarikegi.goalswipe.ui.gantt.buildMonthlyGanttBars
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
-import java.util.Calendar
-
-data class MilestoneWithTasks(
-    val milestone: MonthlyMilestoneEntity,
-    val tasks: List<TaskEntity>
-)
-
-data class MonthlyUiState(
-    val milestones: List<MilestoneWithTasks> = emptyList(),
-    val ganttRows: List<GanttRow> = emptyList(),
-    val dayCount: Int = 0,
-    val isLoading: Boolean = false,
-    val loadError: String? = null
-)
 
 class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     // Expose flows for UI
@@ -141,6 +130,8 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 
+    // 週間運用向けの拡張項目
+
     fun updateTask(task: TaskEntity) {
         viewModelScope.launch {
             try {
@@ -225,7 +216,6 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     fun deleteCompassItem(item: CompassItemEntity) {
         viewModelScope.launch { repository.deleteCompassItem(item) }
     }
-
     fun upsertWeeklyGoal(
         weeklyGoalId: Long? = null,
         weekStart: Long,
@@ -296,6 +286,8 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 
+    // summarizeFromCompass removed: feature deprecated/removed
+
     fun ensureWeeklyGuideline(weekStart: Long) {
         viewModelScope.launch(Dispatchers.IO) { repository.ensureWeeklyGuideline(weekStart) }
     }
@@ -317,11 +309,11 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 
-    fun updateWeeklyTheme(theme: WeeklyThemeEntity) {
+    fun updateWeeklyTheme(theme: com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity) {
         viewModelScope.launch { repository.updateWeeklyTheme(theme) }
     }
 
-    fun deleteWeeklyTheme(theme: WeeklyThemeEntity) {
+    fun deleteWeeklyTheme(theme: com.motarikegi.goalswipe.data.entity.WeeklyThemeEntity) {
         viewModelScope.launch { repository.deleteWeeklyTheme(theme) }
     }
 
@@ -341,6 +333,7 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         viewModelScope.launch { repository.blockTask(taskId, startAt, endAt) }
     }
 
+    // Missions
     fun addMission(valueId: Long, title: String, statement: String?) {
         viewModelScope.launch { repository.upsertMission(valueId, title, statement) }
     }
@@ -349,7 +342,6 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     fun addMilestone(planId: Long, title: String, startDate: Long?, dueDate: Long?, goalId: Long?, roleId: Long?) {
         viewModelScope.launch { repository.upsertMilestone(planId, title, startDate, dueDate, goalId, roleId) }
     }
-
     fun updateMilestone(milestone: MonthlyMilestoneEntity, title: String, startDate: Long?, dueDate: Long?, roleId: Long?) {
         viewModelScope.launch {
             repository.upsertMilestone(
@@ -363,137 +355,19 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
             )
         }
     }
-
     fun archiveMilestone(milestone: MonthlyMilestoneEntity, archived: Boolean = true) {
         viewModelScope.launch { repository.archiveMilestone(milestone, archived) }
     }
-
     fun deleteMilestone(milestone: MonthlyMilestoneEntity) {
         viewModelScope.launch { repository.deleteMilestoneCascade(milestone) }
     }
 
-    // Monthly UI Logic
-    private val _monthlyMonthStart = MutableStateFlow(currentMonthStart())
-    val monthlyMonthStart = _monthlyMonthStart.asStateFlow()
-
-    private val _filterOpenOnly = MutableStateFlow(true)
-    val filterOpenOnly = _filterOpenOnly.asStateFlow()
-
-    private val _filterDueThisMonthOnly = MutableStateFlow(true)
-    val filterDueThisMonthOnly = _filterDueThisMonthOnly.asStateFlow()
-
-    fun setMonthlyMonth(monthStart: Long) {
-        _monthlyMonthStart.value = monthStart
-    }
-
-    fun setFilterOpenOnly(value: Boolean) {
-        _filterOpenOnly.value = value
-    }
-
-    fun setFilterDueThisMonthOnly(value: Boolean) {
-        _filterDueThisMonthOnly.value = value
-    }
-
-    val monthlyUiState: StateFlow<MonthlyUiState> = combine(
-        _monthlyMonthStart,
-        _filterOpenOnly,
-        _filterDueThisMonthOnly
-    ) { monthStart, openOnly, dueThisMonthOnly ->
-        Triple(monthStart, openOnly, dueThisMonthOnly)
-    }.flatMapLatest { (monthStart, openOnly, dueThisMonthOnly) ->
-        val monthEnd = Calendar.getInstance().apply {
-            timeInMillis = monthStart
-            add(Calendar.MONTH, 1)
-        }.timeInMillis
-
-        val dayCount = Instant.ofEpochMilli(monthStart)
-            .atZone(ZoneId.systemDefault())
-            .toLocalDate()
-            .lengthOfMonth()
-
-        flow {
-            val planId = repository.ensureMonthlyPlan(monthStart)
-            emit(planId)
-        }.flatMapLatest { planId ->
-            combine(
-                repository.observeGoals(),
-                repository.observePendingTasks(),
-                repository.observeCompletedTasks(),
-                repository.observeMilestones(planId)
-            ) { goals, pending, completed, milestones ->
-                val activeGoalIds = goals.map { it.id }.toSet()
-                val visibleMilestones = milestones.filter { it.goalId == null || it.goalId in activeGoalIds }
-
-                val allTasks = (pending + completed).distinctBy { it.id }
-
-                val milestonesWithTasks = visibleMilestones.map { milestone ->
-                    val linkedTasks = allTasks.filter { task ->
-                        isTaskLinkedToMilestone(task, milestone)
-                    }.filter { task ->
-                        val isOpenMatch = !openOnly || !task.isCompleted
-                        val isDueMatch = !dueThisMonthOnly || isTaskDueInMonth(task, monthStart, monthEnd)
-                        isOpenMatch && isDueMatch
-                    }.sortedWith(
-                        compareBy<TaskEntity> { taskSortAnchor(it, milestone.dueDate) == null }
-                            .thenBy { taskSortAnchor(it, milestone.dueDate) ?: Long.MAX_VALUE }
-                            .thenBy { it.id }
-                    )
-                    MilestoneWithTasks(milestone, linkedTasks)
-                }
-
-                val tasksForGantt = visibleMilestones.associate { milestone ->
-                    val linkedTasks = allTasks.filter { task -> isTaskLinkedToMilestone(task, milestone) }
-                    milestone.id to linkedTasks
-                }
-
-                val ganttRows = buildMonthlyGanttBars(
-                    milestones = visibleMilestones,
-                    tasksByMilestoneId = tasksForGantt,
-                    monthStart = monthStart,
-                    monthEndExclusive = monthEnd
-                )
-
-                MonthlyUiState(
-                    milestones = milestonesWithTasks,
-                    ganttRows = ganttRows,
-                    dayCount = dayCount,
-                    isLoading = false
-                )
-            }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MonthlyUiState(isLoading = true))
-
-    private fun currentMonthStart(): Long {
-        return LocalDate.now().withDayOfMonth(1)
-            .atStartOfDay(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli()
-    }
-
-    private fun isTaskDueInMonth(task: TaskEntity, monthStart: Long, monthEnd: Long): Boolean {
-        val due = task.dueDate ?: return false
-        return due in monthStart until monthEnd
-    }
-
-    private fun isTaskLinkedToMilestone(task: TaskEntity, milestone: MonthlyMilestoneEntity): Boolean {
-        val milestoneGoalId = milestone.goalId
-        if (milestoneGoalId != null) {
-            return task.goalId == milestoneGoalId || task.linkedGoalId == milestoneGoalId
-        }
-        return milestone.roleId != null && task.roleId == milestone.roleId
-    }
-
-    private fun taskSortAnchor(task: TaskEntity, fallbackDueDate: Long?): Long? {
-        val points = listOfNotNull(task.start, task.dueDate, task.end, fallbackDueDate)
-        return points.minOrNull()
-    }
-
     suspend fun ensureMonthlyPlan(monthStart: Long): Long = repository.ensureMonthlyPlan(monthStart)
 
-    fun observeMilestones(planId: Long): Flow<List<MonthlyMilestoneEntity>> =
+    fun observeMilestones(planId: Long): kotlinx.coroutines.flow.Flow<List<MonthlyMilestoneEntity>> =
         repository.observeMilestones(planId)
 
-    fun monthlyMaster(monthStart: Long): Flow<List<TaskEntity>> =
+    fun monthlyMaster(monthStart: Long): kotlinx.coroutines.flow.Flow<List<TaskEntity>> =
         repository.observeMonthlyMaster(monthStart)
 
     fun completeTask(taskId: Long) {
@@ -502,6 +376,88 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
 
     fun markIncomplete(taskId: Long) {
         viewModelScope.launch { repository.markIncomplete(taskId) }
+    }
+
+    val monthlyMonthStart = MutableStateFlow(0L)
+    val monthlyOpenOnly = MutableStateFlow(true)
+    val monthlyDueThisMonthOnly = MutableStateFlow(true)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val monthlyUiState: Flow<MonthlyUiState> = monthlyMonthStart.flatMapLatest { monthStart ->
+        flow {
+            if (monthStart == 0L) {
+                emit(MonthlyUiState())
+                return@flow
+            }
+            try {
+                val planId = repository.ensureMonthlyPlan(monthStart)
+                val localDate = Instant.ofEpochMilli(monthStart)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+                val dayCount = YearMonth.from(localDate).lengthOfMonth()
+                val monthEnd = localDate.plusMonths(1)
+                    .atStartOfDay(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+
+                combine(
+                    repository.observeMilestones(planId),
+                    repository.observeGoals(),
+                    repository.observePendingTasks(),
+                    repository.observeCompletedTasks(),
+                    monthlyOpenOnly,
+                    monthlyDueThisMonthOnly
+                ) { array ->
+                    val milestones = array[0] as List<MonthlyMilestoneEntity>
+                    val goals = array[1] as List<GoalEntity>
+                    val pending = array[2] as List<TaskEntity>
+                    val completed = array[3] as List<TaskEntity>
+                    val openOnly = array[4] as Boolean
+                    val dueThisMonthOnly = array[5] as Boolean
+
+                    val activeGoalIds = goals.map { it.id }.toSet()
+                    val visibleMilestones = milestones.filter { it.goalId == null || it.goalId in activeGoalIds }
+
+                    val milestoneGoalIds = visibleMilestones.mapNotNull { it.goalId }.toSet()
+                    val milestoneDueByGoalId = visibleMilestones.mapNotNull { milestone ->
+                        milestone.goalId?.let { it to milestone.dueDate }
+                    }.toMap()
+
+                    val base = if (openOnly) {
+                        pending
+                    } else {
+                        (pending + completed).distinctBy { it.id }
+                    }
+                    val displayTasks = base.filter { task ->
+                        val linkedToMilestone = task.goalId in milestoneGoalIds
+                        val effectiveDue = task.dueDate ?: milestoneDueByGoalId[task.goalId]
+                        val inMonth = effectiveDue?.let { it in monthStart until monthEnd } == true
+                        linkedToMilestone && (!dueThisMonthOnly || inMonth)
+                    }
+                    val displayTasksByGoalId = displayTasks.groupBy { it.goalId }.mapValues { (_, tasks) ->
+                        tasks.sortedWith(
+                            compareBy<TaskEntity> { it.dueDate == null }
+                                .thenBy { it.dueDate ?: Long.MAX_VALUE }
+                                .thenBy { it.id }
+                        )
+                    }
+
+                    val milestoneWithTasksList = visibleMilestones.map { milestone ->
+                        val linkedTasks = milestone.goalId?.let { displayTasksByGoalId[it].orEmpty() } ?: emptyList()
+                        MilestoneWithTasks(milestone, linkedTasks)
+                    }
+
+                    MonthlyUiState(
+                        planId = planId,
+                        milestones = milestoneWithTasksList,
+                        dayCount = dayCount,
+                        loadError = null
+                    )
+                }.collect { emit(it) }
+            } catch (t: Throwable) {
+                emit(MonthlyUiState(loadError = t.message ?: t.javaClass.simpleName))
+            }
+        }
     }
 
     companion object {
@@ -515,3 +471,16 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 }
+
+data class MilestoneWithTasks(
+    val milestone: MonthlyMilestoneEntity,
+    val tasks: List<TaskEntity>
+)
+
+data class MonthlyUiState(
+    val planId: Long? = null,
+    val milestones: List<MilestoneWithTasks> = emptyList(),
+    val dayCount: Int = 0,
+    val loadError: String? = null
+)
+

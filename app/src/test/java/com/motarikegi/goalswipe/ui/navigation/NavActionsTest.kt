@@ -7,34 +7,41 @@ import org.junit.Test
 class NavActionsTest {
 
     @Test
-    fun `buildTopNavActions keeps unified ordering regardless of current route`() {
-        val actions = buildTopNavActions(Routes.Weekly)
+    fun `buildTopNavActions when home route keeps 4 fixed actions including roles`() {
+        val actions = buildTopNavActions(Routes.Home)
 
+        assertEquals(listOf("今日", "週間", "月間", "役割"), actions.map { it.label })
         assertEquals(
-            listOf("HOME", "今日", "週間", "月間", "ガント", "役割", "管理"),
-            actions.map { it.label }
-        )
-        assertEquals(
-            listOf(
-                Routes.Home,
-                Routes.Daily,
-                Routes.Weekly,
-                Routes.Monthly,
-                Routes.MonthlyGantt,
-                Routes.Roles,
-                Routes.Milestones,
-            ),
+            listOf(Routes.Daily, Routes.Weekly, Routes.Monthly, Routes.Roles),
             actions.map { it.route }
         )
     }
 
     @Test
-    fun `buildTopNavActions returns same list for unknown and blank routes`() {
-        val unknownActions = buildTopNavActions("unknown")
+    fun `buildTopNavActions when daily route keeps 4 fixed actions including roles`() {
+        val actions = buildTopNavActions(Routes.Daily)
+
+        assertEquals(listOf("HOME", "週間", "月間", "役割"), actions.map { it.label })
+        assertEquals(
+            listOf(Routes.Home, Routes.Weekly, Routes.Monthly, Routes.Roles),
+            actions.map { it.route }
+        )
+    }
+
+    @Test
+    fun `buildTopNavActions when unknown route returns default navigation list`() {
+        val actions = buildTopNavActions("unknown")
+
+        assertEquals(5, actions.size)
+        assertEquals(listOf("HOME", "今日", "週間", "月間", "役割"), actions.map { it.label })
+    }
+
+    @Test
+    fun `buildTopNavActions trims route and handles blank as default`() {
+        val spacedActions = buildTopNavActions("  ${Routes.Home}  ")
         val blankActions = buildTopNavActions("   ")
 
-        assertEquals(7, unknownActions.size)
-        assertEquals(unknownActions.map { it.route }, blankActions.map { it.route })
+        assertEquals(listOf("今日", "週間", "月間", "役割"), spacedActions.map { it.label })
         assertTrue(blankActions.isNotEmpty())
         assertEquals("HOME", blankActions.first().label)
     }

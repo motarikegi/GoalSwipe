@@ -39,23 +39,12 @@
     <string name="weekly_board_allocate_help_title">About allocate from guideline</string>
     <string name="weekly_board_allocate_help_body">Based on weekly themes, the app suggests compass items per role. When themes and roles exist, this registers proposed actions for unassigned roles.</string>
     <string name="common_ok">OK</string>
-
-    <!-- Monthly Screen -->
-    <string name="monthly_screen_title">Monthly Plan</string>
-    <string name="monthly_gantt_chart_header">Gantt Chart</string>
-    <string name="monthly_milestone_tasks_header">Tasks by Milestone</string>
-    <string name="monthly_filter_open_only">Open only</string>
-    <string name="monthly_filter_due_this_month">Due this month</string>
-    <string name="monthly_manage_button">Manage</string>
-    <string name="monthly_error_load">Error occurred while loading monthly data.</string>
-    <string name="monthly_empty_milestones">No milestones found. Add them from \"Manage\".</string>
-    <string name="monthly_empty_gantt">No period data to display. Please set start/due dates.</string>
-    <string name="monthly_empty_tasks">No matching tasks</string>
-    <string name="monthly_task_status_completed">Completed</string>
-    <string name="monthly_task_status_inprogress">In Progress</string>
-    <string name="monthly_task_status_forwarded">Forwarded</string>
-    <string name="monthly_task_status_todo">To Do</string>
-    <string name="monthly_task_info_format">Due: %1$s / Status: %2$s</string>
-    <string name="monthly_gantt_label_column">Label</string>
-    <string name="common_not_set">Not set</string>
+    <string name="common_not_set">Not Set</string>
+    <string name="monthly_title">Monthly Plan</string>
+    <string name="monthly_milestone_tasks">Tasks by Milestone</string>
+    <string name="monthly_filter_open">Open Only</string>
+    <string name="monthly_filter_due_month">Due This Month Only</string>
+    <string name="monthly_no_milestones">No milestones available. Please add them from Management.</string>
+    <string name="monthly_no_tasks">No corresponding tasks</string>
+    <string name="monthly_gantt_heading">Monthly Gantt Chart</string>
 </resources>

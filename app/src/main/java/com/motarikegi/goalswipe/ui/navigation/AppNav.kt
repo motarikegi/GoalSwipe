@@ -2,38 +2,41 @@
 
 package com.motarikegi.goalswipe.ui.navigation
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.motarikegi.goalswipe.ui.DailyScreen
-import com.motarikegi.goalswipe.ui.MilestoneManagerScreen
-import com.motarikegi.goalswipe.ui.MonthlyGanttScreen
-import com.motarikegi.goalswipe.ui.MonthlyScreen
+import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
+import androidx.compose.material3.Text
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.dp
 import com.motarikegi.goalswipe.ui.RolesScreen
 import com.motarikegi.goalswipe.ui.WeeklyBoardScreen
-import com.motarikegi.goalswipe.ui.viewmodel.TaskViewModel
+import com.motarikegi.goalswipe.ui.MonthlyScreen
+import com.motarikegi.goalswipe.ui.MilestoneManagerScreen
+import com.motarikegi.goalswipe.ui.MilestoneDetailScreen
 
 object Routes {
     const val Setup = "setup"
     const val Home = "home"
     const val Weekly = "weekly"
     const val Monthly = "monthly"
-    const val MonthlyGantt = "monthly-gantt"
     const val Milestones = "milestones"
     const val Daily = "daily"
     const val Review = "review"
     const val Roles = "roles"
+    const val MilestoneDetail = "milestoneDetail"
+
+    fun milestoneDetailRoute(milestoneId: Long): String = "$MilestoneDetail/$milestoneId"
 }
 
 @Composable
@@ -46,13 +49,7 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                 topBar = {
                     TopAppBar(
                         title = { Text("HOME") },
-                        navigationIcon = { TopBarNavigationIcon(onBack = null) },
-                        actions = {
-                            TopNavigationActions(
-                                currentRoute = Routes.Home,
-                                onNavigate = { route -> navController.navigate(route) },
-                            )
-                        }
+                        actions = { TopNavigationActions(navController = navController, currentRoute = Routes.Home) }
                     )
                 }
             ) { inner ->
@@ -63,66 +60,39 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
                 )
             }
         }
-        composable(Routes.Weekly) {
-            WeeklyBoardScreen(
-                viewModel = viewModel,
-                onBack = { navController.popBackStack() },
-                topBarActions = {
-                    TopNavigationActions(
-                        currentRoute = Routes.Weekly,
-                        onNavigate = { route -> navController.navigate(route) },
-                    )
-                }
-            )
-        }
+        composable(Routes.Weekly) { WeeklyBoardScreen(viewModel = viewModel, onBack = { navController.popBackStack() }) }
         composable(Routes.Monthly) {
             MonthlyScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                topBarActions = {
-                    TopNavigationActions(
-                        currentRoute = Routes.Monthly,
-                        onNavigate = { route -> navController.navigate(route) },
-                    )
-                }
-            )
-        }
-        composable(Routes.MonthlyGantt) {
-            MonthlyGanttScreen(
-                viewModel = viewModel,
-                onBack = { navController.popBackStack() },
-                topBarActions = {
-                    TopNavigationActions(
-                        currentRoute = Routes.MonthlyGantt,
-                        onNavigate = { route -> navController.navigate(route) },
-                    )
-                }
+                onOpenMilestoneManager = { navController.navigate(Routes.Milestones) },
+                onOpenMilestoneDetail = { milestoneId -> navController.navigate(Routes.milestoneDetailRoute(milestoneId)) }
             )
         }
         composable(Routes.Milestones) {
             MilestoneManagerScreen(
                 viewModel = viewModel,
-                onBack = { navController.popBackStack() },
-                topBarActions = {
-                    TopNavigationActions(
-                        currentRoute = Routes.Milestones,
-                        onNavigate = { route -> navController.navigate(route) },
-                    )
-                }
+                onBack = { navController.popBackStack() }
             )
+        }
+        composable("${Routes.MilestoneDetail}/{milestoneId}") { backStackEntry ->
+            val milestoneId = backStackEntry.arguments?.getString("milestoneId")?.toLongOrNull()
+            if (milestoneId != null) {
+                MilestoneDetailScreen(
+                    viewModel = viewModel,
+                    milestoneId = milestoneId,
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                PlaceholderScreen(title = "マイルストーン詳細")
+            }
         }
         composable(Routes.Daily) {
             Scaffold(
                 topBar = {
                     TopAppBar(
                         title = { Text("今日") },
-                        navigationIcon = { TopBarNavigationIcon(onBack = null) },
-                        actions = {
-                            TopNavigationActions(
-                                currentRoute = Routes.Daily,
-                                onNavigate = { route -> navController.navigate(route) },
-                            )
-                        }
+                        actions = { TopNavigationActions(navController = navController, currentRoute = Routes.Daily) }
                     )
                 }
             ) { inner ->
@@ -140,24 +110,11 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
             RolesScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                topBarActions = {
-                    TopNavigationActions(
-                        currentRoute = Routes.Roles,
-                        onNavigate = { route -> navController.navigate(route) },
-                    )
-                }
             )
         }
         composable("quadrant/{id}") { backStackEntry ->
             val id = backStackEntry.arguments?.getString("id")?.toIntOrNull() ?: 1
-            Scaffold(
-                topBar = {
-                    TopAppBar(
-                        title = { Text("Quadrant $id") },
-                        navigationIcon = { TopBarNavigationIcon(onBack = { navController.popBackStack() }) },
-                    )
-                }
-            ) { inner ->
+            Scaffold(topBar = { TopAppBar(title = { Text("Quadrant $id") }) }) { inner ->
                 com.motarikegi.goalswipe.ui.QuadrantListScreen(viewModel = viewModel, quadrant = id, modifier = modifier.padding(inner))
             }
         }
@@ -165,15 +122,19 @@ fun AppNav(viewModel: TaskViewModel, modifier: Modifier = Modifier, startDestina
 }
 
 @Composable
-private fun PlaceholderScreen(title: String) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { TopBarNavigationIcon(onBack = null) },
-            )
+private fun TopNavigationActions(navController: NavHostController, currentRoute: String) {
+    buildTopNavActions(currentRoute = currentRoute).forEach { action ->
+        TextButton(
+            onClick = { navController.navigate(action.route) }
+        ) {
+            Text(action.label)
         }
-    ) { inner ->
+    }
+}
+
+@Composable
+private fun PlaceholderScreen(title: String) {
+    Scaffold(topBar = { TopAppBar(title = { Text(title) }) }) { inner ->
         Spacer(modifier = Modifier.padding(inner).size(0.dp))
         Text(text = "$title（準備中）", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier)
     }
