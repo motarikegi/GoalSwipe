@@ -49,6 +49,7 @@ fun MonthlyScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onOpenMilestoneManager: (() -> Unit)? = null,
+    onOpenMilestoneDetail: ((Long) -> Unit)? = null,
 ) {
     val monthStart = remember { monthStartMillis() }
 
@@ -69,7 +70,8 @@ fun MonthlyScreen(
         monthStart = monthStart,
         modifier = modifier,
         onBack = onBack,
-        onOpenMilestoneManager = onOpenMilestoneManager
+        onOpenMilestoneManager = onOpenMilestoneManager,
+        onOpenMilestoneDetail = onOpenMilestoneDetail,
     )
 }
 
@@ -84,6 +86,7 @@ fun MonthlyScreenContent(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onOpenMilestoneManager: (() -> Unit)? = null,
+    onOpenMilestoneDetail: ((Long) -> Unit)? = null,
 ) {
     val monthEndExclusive = remember(monthStart) {
         Calendar.getInstance().apply {
@@ -195,11 +198,23 @@ fun MonthlyScreenContent(
                             modifier = Modifier.fillMaxWidth(),
                             color = MaterialTheme.colorScheme.surfaceVariant
                         ) {
-                            Text(
-                                "${milestone.title} (${linkedTasks.size}件)  期限: $dueLabel",
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    "${milestone.title} (${linkedTasks.size}件)  期限: $dueLabel",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (onOpenMilestoneDetail != null) {
+                                    TextButton(onClick = { onOpenMilestoneDetail(milestone.id) }) {
+                                        Text("詳細")
+                                    }
+                                }
+                            }
                         }
                     }
 

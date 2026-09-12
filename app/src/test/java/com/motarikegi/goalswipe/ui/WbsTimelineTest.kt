@@ -111,6 +111,7 @@ class WbsTimelineTest {
         monthlyPlanId = 1L,
         goalId = 10L,
         roleId = null,
+        startDate = null,
         title = "M1",
         dueDate = dueDate,
     )
