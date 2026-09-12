@@ -51,7 +51,7 @@ fun RolesScreen(
                     onMoveUp = { viewModel.reorderRole(role.id, (role.order - 1).coerceAtLeast(0)) },
                     onMoveDown = { viewModel.reorderRole(role.id, role.order + 1) }
                 )
-                Divider()
+                HorizontalDivider()
             }
         }
     }

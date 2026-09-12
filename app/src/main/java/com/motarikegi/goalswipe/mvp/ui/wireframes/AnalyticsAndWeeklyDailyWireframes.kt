@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.motarikegi.goalswipe.mvp.ui.wireframes
 
@@ -119,7 +119,7 @@ fun DailyScheduleList(tasks: List<TaskUi>, onTimeBlock: (taskId: Long, startOffs
     LazyColumn(Modifier.fillMaxSize()) {
         items(tasks, key = { it.id }) { t ->
             DailyScheduleRow(task = t, onTimeBlock = onTimeBlock)
-            Divider()
+            HorizontalDivider()
         }
     }
 }

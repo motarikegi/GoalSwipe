@@ -16,7 +16,8 @@ class OnboardingViewModel(app: Application): AndroidViewModel(app) {
     private val _ui = MutableStateFlow(Ui())
     val ui: StateFlow<Ui> = _ui
 
-    private val appCtx = app.applicationContext
+    private val appCtx: Application
+        get() = getApplication()
 
     init { maybeInjectSeed() }
 
@@ -46,4 +47,3 @@ class OnboardingViewModel(app: Application): AndroidViewModel(app) {
 
     fun resetAndShowAgain() { OnboardingPrefs.reset(appCtx); _ui.value = Ui(step = 0) }
 }
-

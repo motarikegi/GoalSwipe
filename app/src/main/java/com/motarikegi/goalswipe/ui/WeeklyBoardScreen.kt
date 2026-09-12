@@ -24,7 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -132,7 +132,7 @@ fun WeeklyBoardScreen(
                     headlineContent = { Text(roleName) },
                     supportingContent = { Text("最優先: $resolved", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 )
-                Divider()
+                HorizontalDivider()
             }
             if (compass.isEmpty()) {
                 item {
@@ -176,7 +176,7 @@ fun WeeklyBoardScreen(
                                         Text("・${g.title}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         if (!linkedMilestone?.title.isNullOrBlank()) {
                                             Text(
-                                                "  ↳ 月間マイルストーン: ${linkedMilestone?.title}",
+                                                "  ↳ 月間マイルストーン: ${linkedMilestone.title}",
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -224,7 +224,7 @@ fun WeeklyBoardScreen(
                                                             goalId = milestoneGoalId,
                                                             title = g.title,
                                                             note = "今週目標から起票",
-                                                            dueDate = linkedMilestone?.dueDate,
+                                                            dueDate = linkedMilestone.dueDate,
                                                             urgency = 1,
                                                             importance = 2,
                                                             estimateMin = 60,
@@ -247,7 +247,7 @@ fun WeeklyBoardScreen(
                         }) { Text("追加") }
                     }
                 )
-                Divider()
+                HorizontalDivider()
             }
         }
     }
@@ -449,7 +449,7 @@ private fun WeeklyGoalTaskLinkDialog(
                                 Text("期日: $due", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        Divider()
+                        HorizontalDivider()
                     }
                 }
             }
